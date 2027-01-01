@@ -52,7 +52,18 @@ The screenshots use demo accounts, a simulated inbox, and a sample sign-in page.
 
 ## Install
 
-Build locally with Node.js 22.12 or later and npm.
+Download and extract the prebuilt ZIP for your browser.
+
+| Browser | Download | Install |
+| --- | --- | --- |
+| Chrome | [Chrome ZIP](https://github.com/k6w/vaultic/releases/latest/download/vaultic-chrome.zip) | Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the extracted folder. |
+| Firefox | [Firefox ZIP](https://github.com/k6w/vaultic/releases/latest/download/vaultic-firefox.zip) | Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `manifest.json` in the extracted folder. Firefox removes temporary add-ons when it restarts. |
+
+Open the toolbar icon and create a master password. Use **Open manager** for the full vault and inbox.
+
+### Build from source
+
+Use Node.js 22.12 or later and npm.
 
 ```sh
 git clone https://github.com/k6w/vaultic.git
@@ -61,12 +72,7 @@ npm ci
 npm run build:all
 ```
 
-| Browser | Load the build |
-| --- | --- |
-| Chrome | Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `dist/chrome`. |
-| Firefox | Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `dist/firefox/manifest.json`. |
-
-Open the toolbar icon and create a master password. Use **Open manager** for the full vault and inbox.
+Follow the install steps above using `dist/chrome` or `dist/firefox` as the extracted folder.
 
 ## Use Vaultic
 
