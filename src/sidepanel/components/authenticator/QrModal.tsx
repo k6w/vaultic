@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Eye, EyeOff } from 'lucide-react';
+import { ExclamationTriangleIcon, EyeIcon, EyeSlashIcon } from '@heroicons/react/16/solid';
 import type { TwoFactorAccount } from '@shared/types';
 import { buildOtpauthUri, toQrDataUrl } from '@shared/qr';
 import { Modal, Spinner, Button } from '@shared/ui';
@@ -51,7 +51,7 @@ export default function QrModal({
 
         {!revealed ? (
           <div className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-warning">
-            <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
+            <ExclamationTriangleIcon width={14} height={14} className="mt-0.5 flex-shrink-0" />
             <p className="text-xs">
               This QR contains your secret in plain form. Reveal it only where no one can
               see your screen.
@@ -67,11 +67,11 @@ export default function QrModal({
         >
           {revealed ? (
             <>
-              <EyeOff size={15} /> Hide code
+              <EyeSlashIcon width={15} height={15} /> Hide code
             </>
           ) : (
             <>
-              <Eye size={15} /> Reveal QR
+              <EyeIcon width={15} height={15} /> Reveal QR
             </>
           )}
         </Button>

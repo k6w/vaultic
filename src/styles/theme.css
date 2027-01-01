@@ -1,64 +1,81 @@
-/* ============================================================================
-   Vaultic — "Vault / Titanium" design tokens
-   Runtime theme via CSS variables (.light / .dark). Mapped into Tailwind v4
-   utilities through @theme inline so `bg-surface-1`, `text-muted`,
-   `rounded-lg`, `shadow-card`, `font-mono`, etc. stay theme-reactive.
-   ============================================================================ */
-
-/* Make the `dark:` variant key off our explicit .dark class (not OS media). */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---- Runtime palette -------------------------------------------------- */
+@font-face {
+  font-family: Inter;
+  src: url('./fonts/inter.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./fonts/geist-mono.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Neutral dark and light palettes. Color is reserved for status. */
 :root,
 .light {
-  --bg: #f3f4f6;
-  --surface-1: #ffffff;
-  --surface-2: #ffffff;
-  --surface-hover: #f1f3f5;
-  --border: #e1e4e8;
-  --border-strong: #c9ced6;
-  --text: #17191c;
-  --text-secondary: #5d626a;
-  --text-muted: #858b94;
-  --accent: #246bfd;
-  --accent-hover: #1557d8;
+  --bg: #f7f7f7;
+  --surface-1: #fdfdfd;
+  --surface-2: #eeeeee;
+  --surface-hover: #e7e7e7;
+  --border: #dedede;
+  --border-strong: #a7a7a7;
+  --text: #121212;
+  --text-secondary: #3e3e3e;
+  --text-muted: #595959;
+  --accent: #191919;
+  --accent-hover: #393939;
   --accent-fg: #ffffff;
-  --accent-soft: rgba(36, 107, 253, 0.1);
-  --warning: #c8860b;
-  --warning-soft: rgba(200, 134, 11, 0.12);
-  --danger: #dc4c4c;
-  --danger-soft: rgba(220, 76, 76, 0.1);
-
-  --sh-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px rgba(16, 24, 40, 0.06);
-  --sh-pop: 0 8px 28px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.08);
-  --overlay: rgba(15, 20, 28, 0.32);
+  --accent-soft: #e9e9e9;
+  --success: #326448;
+  --warning: #855300;
+  --warning-soft: #f7ead0;
+  --danger: #a62c34;
+  --danger-soft: #f9e3e3;
+  --sh-card: none;
+  --sh-pop: 0 16px 48px #0002;
+  --overlay: #0006;
+  --surface-highlight: #ffffffe8;
+  --surface-edge: #00000012;
+  --surface-tint: #00000006;
+  --field-well: #0000000c;
+  --control-sheen: #ffffff2b;
+  --control-shade: #00000014;
 }
 
 .dark {
-  --bg: #151618;
-  --surface-1: #1d1f22;
-  --surface-2: #25272b;
-  --surface-hover: #2b2e33;
-  --border: #303339;
-  --border-strong: #444850;
-  --text: #f2f3f5;
-  --text-secondary: #b0b4bb;
-  --text-muted: #7f858e;
-  --accent: #6c9cff;
-  --accent-hover: #8bb0ff;
-  --accent-fg: #0b1830;
-  --accent-soft: rgba(108, 156, 255, 0.14);
-  --warning: #f5b84e;
-  --warning-soft: rgba(245, 184, 78, 0.14);
-  --danger: #fb6e6e;
-  --danger-soft: rgba(251, 110, 110, 0.12);
-
-  --sh-card: 0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 24px rgba(0, 0, 0, 0.36);
-  --sh-pop: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
-  --overlay: rgba(3, 6, 12, 0.62);
+  --bg: #000000;
+  --surface-1: #090909;
+  --surface-2: #121212;
+  --surface-hover: #191919;
+  --border: #242424;
+  --border-strong: #424242;
+  --text: #f5f5f5;
+  --text-secondary: #c6c6c6;
+  --text-muted: #969696;
+  --accent: #efefef;
+  --accent-hover: #d3d3d3;
+  --accent-fg: #080808;
+  --accent-soft: #191919;
+  --success: #a0bb9d;
+  --warning: #e9c371;
+  --warning-soft: #292112;
+  --danger: #ffa5a8;
+  --danger-soft: #301c1d;
+  --sh-card: none;
+  --sh-pop: 0 16px 48px #000a;
+  --overlay: #000b;
+  --surface-highlight: #ffffff14;
+  --surface-edge: #000000a6;
+  --surface-tint: #ffffff05;
+  --field-well: #000000b3;
+  --control-sheen: #ffffff44;
+  --control-shade: #00000014;
 }
 
-/* ---- Tailwind token mapping ------------------------------------------- */
 @theme inline {
   --color-bg: var(--bg);
   --color-surface-1: var(--surface-1);
@@ -77,22 +94,30 @@
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
   --color-overlay: var(--overlay);
 
-  --font-display: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --font-display: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
-  --radius-2xl: 14px;
-  --radius-3xl: 16px;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 5px;
+  --radius-xl: 6px;
+  --radius-2xl: 8px;
+  --radius-3xl: 10px;
 
   --shadow-card: var(--sh-card);
   --shadow-pop: var(--sh-pop);
+}
+
+:root {
+  --motion-quick: 140ms;
+  --motion-standard: 230ms;
+  --motion-enter: 290ms;
+  --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
 /* ---- Base --------------------------------------------------------------*/
@@ -110,6 +135,7 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
+  button:not(:disabled) { cursor: pointer; }
   /* Tabular, aligned digits for codes & data. */
   .tnum,
   .font-mono {
@@ -158,42 +184,34 @@
   }
 }
 
-/* ---- Signature "living code" motion ------------------------------------*/
-@keyframes vaultic-code-pop {
-  0% { transform: scale(1); }
-  28% { transform: scale(1.07); }
-  100% { transform: scale(1); }
-}
-@keyframes vaultic-ring-pulse {
-  0% { opacity: 0.55; transform: scale(0.9); }
-  50% { opacity: 0; transform: scale(1.5); }
-  100% { opacity: 0; transform: scale(1.5); }
-}
-@keyframes vaultic-fade-in {
-  from { opacity: 0; transform: translateY(4px); }
+@keyframes vaultic-content-in {
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@keyframes vaultic-pop-in {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
-}
-.animate-code-pop {
-  animation: vaultic-code-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.animate-fade-in {
-  animation: vaultic-fade-in 0.18s ease-out both;
-}
-.animate-pop-in {
-  animation: vaultic-pop-in 0.16s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+@keyframes vaultic-opacity-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-code-pop,
-  .animate-fade-in,
-  .animate-pop-in {
-    animation: none;
-  }
-  * {
-    scroll-behavior: auto !important;
-  }
+@keyframes vaultic-dialog-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes vaultic-feedback-in {
+  from { opacity: 0; transform: translateY(3px) scale(0.86); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-fade-in {
+  animation: vaultic-content-in var(--motion-enter) var(--motion-ease) both;
+}
+
+.animate-pop-in {
+  animation: vaultic-dialog-in var(--motion-enter) var(--motion-ease) both;
+}
+
+.animate-feedback {
+  animation: vaultic-feedback-in var(--motion-standard) var(--motion-ease) both;
 }

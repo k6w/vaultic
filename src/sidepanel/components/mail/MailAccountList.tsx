@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronRight, Trash2, X } from 'lucide-react';
+import { CheckIcon, ChevronRightIcon, LinkIcon, TrashIcon, XMarkIcon } from '@heroicons/react/16/solid';
 import type { MailAccount } from '@shared/types';
 import { getFaviconUrl } from '@shared/favicon';
 import { cn } from '@shared/ui';
@@ -9,6 +9,7 @@ interface MailAccountListProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
+  onSites: (account: MailAccount) => void;
 }
 
 function MailAccountIcon({ account }: { account: MailAccount }) {
@@ -37,7 +38,7 @@ function MailAccountIcon({ account }: { account: MailAccount }) {
   );
 }
 
-export default function MailAccountList({ accounts, selectedId, onSelect, onDelete }: MailAccountListProps) {
+export default function MailAccountList({ accounts, selectedId, onSelect, onDelete, onSites }: MailAccountListProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const handleDeleteClick = (e: React.MouseEvent, id: string) => {
@@ -57,7 +58,7 @@ export default function MailAccountList({ accounts, selectedId, onSelect, onDele
   };
 
   return (
-    <div className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5">
+    <div className="section-enter min-h-0 flex-1 overflow-y-auto px-4 pb-3 sm:px-7">
       {accounts.map((account) => {
         const isSelected = selectedId === account.id;
         const isConfirming = confirmDeleteId === account.id;
@@ -69,13 +70,13 @@ export default function MailAccountList({ accounts, selectedId, onSelect, onDele
             tabIndex={0}
             onClick={() => onSelect(account.id)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
+              if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
                 event.preventDefault();
                 onSelect(account.id);
               }
             }}
             className={cn(
-              'group w-full text-left px-3 py-2.5 flex items-center gap-3 rounded-lg transition-colors duration-150',
+              'group w-full text-left px-3 py-2.5 flex items-center gap-3 border-b border-border cursor-pointer transition-colors duration-150',
               isSelected ? 'bg-surface-2' : 'hover:bg-surface-hover active:bg-surface-2'
             )}
           >
@@ -104,7 +105,7 @@ export default function MailAccountList({ accounts, selectedId, onSelect, onDele
                   className="flex h-7 w-7 items-center justify-center rounded-md text-danger hover:bg-danger-soft transition-colors duration-150"
                   title="Confirm delete"
                 >
-                  <Check size={14} />
+                  <CheckIcon width={14} height={14} />
                 </button>
                 <button
                   type="button"
@@ -113,21 +114,30 @@ export default function MailAccountList({ accounts, selectedId, onSelect, onDele
                   className="flex h-7 w-7 items-center justify-center rounded-md text-text-muted hover:text-text hover:bg-surface-hover transition-colors duration-150"
                   title="Cancel"
                 >
-                  <X size={14} />
+                  <XMarkIcon width={14} height={14} />
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-1 flex-shrink-0">
                 <button
                   type="button"
+                  aria-label={'Linked sites for ' + account.address}
+                  title="Linked sites"
+                  onClick={(event) => { event.stopPropagation(); onSites(account); }}
+                  className="grid size-7 place-items-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text"
+                >
+                  <LinkIcon width={15} height={15} />
+                </button>
+                <button
+                  type="button"
                   aria-label="Delete account"
                   onClick={(e) => handleDeleteClick(e, account.id)}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-text-muted hover:text-danger hover:bg-danger-soft opacity-0 group-hover:opacity-100 transition-all duration-150"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-text-muted hover:text-danger hover:bg-danger-soft transition-all duration-150"
                   title="Delete account"
                 >
-                  <Trash2 size={13} />
+                  <TrashIcon width={13} height={13} />
                 </button>
-                <ChevronRight size={16} className="text-text-muted" />
+                <ChevronRightIcon width={16} height={16} className="text-text-muted" />
               </div>
             )}
           </div>

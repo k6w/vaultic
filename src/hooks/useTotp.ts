@@ -1,53 +1,45 @@
-import { useState, useEffect, useRef } from 'react';
-import { generateTOTP, getRemainingSeconds } from '@shared/totp';
+import { useEffect, useState } from 'react';
+import { generateTOTP } from '@shared/totp';
 import type { TwoFactorAccount } from '@shared/types';
 
+const EMPTY_CODES = new Map<string, string>();
+
 export function useTotp(accounts: TwoFactorAccount[]): Map<string, string> {
-  const [codes, setCodes] = useState<Map<string, string>>(new Map());
-  const prevRemainingRef = useRef<number | null>(null);
+  const [codes, setCodes] = useState(EMPTY_CODES);
 
-  // Generate codes for all accounts
-  const generateAllCodes = (accs: TwoFactorAccount[]): Map<string, string> => {
-    const map = new Map<string, string>();
-    for (const account of accs) {
-      try {
-        map.set(account.id, generateTOTP(account));
-      } catch {
-        map.set(account.id, '------');
-      }
-    }
-    return map;
-  };
-
-  // Generate on mount and when accounts change
   useEffect(() => {
-    if (accounts.length > 0) {
-      setCodes(generateAllCodes(accounts));
-    } else {
-      setCodes(new Map());
+    if (!accounts.length) {
+      setCodes(EMPTY_CODES);
+      return;
     }
-  }, [accounts]);
 
-  // Regenerate when a period boundary is crossed
-  useEffect(() => {
-    if (accounts.length === 0) return;
+    const steps = new Map<string, number>();
+    const currentCodes = new Map<string, string>();
+    const refresh = () => {
+      const now = Date.now();
+      let changed = false;
 
-    // Use the most common period (default 30)
-    const period = accounts[0]?.period ?? 30;
-
-    const interval = setInterval(() => {
-      const remaining = getRemainingSeconds(period);
-      const prev = prevRemainingRef.current;
-
-      // Period boundary crossed when remaining jumps up (e.g., 1 -> 30)
-      if (prev !== null && remaining > prev) {
-        setCodes(generateAllCodes(accounts));
+      for (const account of accounts) {
+        const step = Math.floor(now / (account.period * 1000));
+        if (steps.get(account.id) === step) continue;
+        steps.set(account.id, step);
+        changed = true;
+        try {
+          currentCodes.set(account.id, generateTOTP(account, now));
+        } catch {
+          currentCodes.set(account.id, '------');
+        }
       }
 
-      prevRemainingRef.current = remaining;
-    }, 1000);
-
-    return () => clearInterval(interval);
+      if (changed) setCodes(new Map(currentCodes));
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 250);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [accounts]);
 
   return codes;

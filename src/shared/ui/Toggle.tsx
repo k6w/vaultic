@@ -20,19 +20,18 @@ export function Toggle({ checked, onChange, disabled, label, id }: ToggleProps) 
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full',
-        'transition-colors duration-200 focus-visible:outline-none',
+        'toggle-track relative inline-flex h-5 w-9 shrink-0 items-center rounded-sm border',
+        'transition-colors duration-(--motion-standard) focus-visible:outline-none',
         'focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50',
-        checked ? 'bg-accent' : 'bg-border-strong'
+        checked ? 'border-text bg-text' : 'border-border-strong bg-surface-1'
       )}
     >
       <span
-        className="inline-block rounded-full bg-white shadow-sm transition-transform duration-200"
-        style={{
-          height: 18,
-          width: 18,
-          transform: checked ? 'translateX(22px)' : 'translateX(3px)',
-        }}
+        aria-hidden="true"
+        className={cn(
+          'toggle-thumb inline-block size-3 rounded-xs transition-[translate,background-color] duration-(--motion-standard) ease-(--motion-ease)',
+          checked ? 'translate-x-[19px] bg-bg' : 'translate-x-[3px] bg-text-muted'
+        )}
       />
     </button>
   );

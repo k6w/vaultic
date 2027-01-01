@@ -10,7 +10,7 @@ export { SegmentedControl } from './SegmentedControl';
 export type { SegmentOption } from './SegmentedControl';
 export { EmptyState } from './EmptyState';
 export { Spinner } from './Spinner';
-export { ServiceIcon, issuerColor } from './ServiceIcon';
+export { ServiceIcon } from './ServiceIcon';
 export { Tooltip } from './Tooltip';
 export { Logo } from './Logo';
 export { ThemeToggle } from './ThemeToggle';

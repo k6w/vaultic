@@ -1,16 +1,18 @@
+import { sitePermissionPattern } from '@shared/field-suggestions';
+import PageHeading from '../PageHeading';
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Monitor,
-  Sun,
-  Moon,
-  KeyRound,
-  Lock,
-  Fingerprint,
-  ChevronRight,
-  AlertTriangle,
-  Trash2,
-  Globe2,
-} from 'lucide-react';
+  ChevronRightIcon,
+  ComputerDesktopIcon,
+  ExclamationTriangleIcon,
+  FingerPrintIcon,
+  GlobeAltIcon,
+  KeyIcon,
+  LockClosedIcon,
+  MoonIcon,
+  SunIcon,
+  TrashIcon,
+} from '@heroicons/react/16/solid';
 import { sendMessage } from '@shared/messages';
 import type { UserSettings, ThemePreference, ListDensity } from '@shared/types';
 import { useTheme } from '@hooks/useTheme';
@@ -55,7 +57,7 @@ const DEFAULT_SETTINGS: UserSettings = {
   autoDetectQR: true,
   notifyNewMail: true,
   autoLockMinutes: 5,
-  theme: 'system',
+  theme: 'dark',
   clipboardClearSeconds: 0,
   biometricUnlock: false,
   listDensity: 'comfortable',
@@ -67,7 +69,7 @@ const DEFAULT_SETTINGS: UserSettings = {
 
 function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-wider text-text-muted">
+    <h2 className="mb-2 font-mono text-xs font-medium uppercase tracking-wider text-text-muted">
       {children}
     </h2>
   );
@@ -85,7 +87,7 @@ function Row({
   className?: string;
 }) {
   return (
-    <div className={cn('flex items-center justify-between gap-3', className)}>
+    <div className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-2', className)}>
       <div className="min-w-0">
         <p className="text-sm text-text">{label}</p>
         {hint && <p className="mt-0.5 text-xs text-text-muted">{hint}</p>}
@@ -158,7 +160,8 @@ export default function SettingsTab() {
       try {
         const origin = tab?.url ? new URL(tab.url).origin : null;
         if (!origin || !origin.startsWith('https://')) return;
-        const pattern = `${origin}/*`;
+        const pattern = sitePermissionPattern(origin);
+        if (!pattern) return;
         setCurrentSite(origin);
         setCurrentSiteGranted(await chrome.permissions.contains({ origins: [pattern] }));
       } catch {
@@ -169,7 +172,9 @@ export default function SettingsTab() {
 
   const toggleCurrentSiteAccess = async () => {
     if (!currentSite) return;
-    const origins = [`${currentSite}/*`];
+    const pattern = sitePermissionPattern(currentSite);
+    if (!pattern) return;
+    const origins = [pattern];
     const changed = currentSiteGranted
       ? await chrome.permissions.remove({ origins })
       : await chrome.permissions.request({ origins });
@@ -303,13 +308,10 @@ export default function SettingsTab() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Header */}
-      <div className="px-4 pt-4 pb-2">
-        <h1 className="font-display text-base font-semibold text-text">Settings</h1>
-      </div>
+      <PageHeading title="Settings" />
 
       {/* Scrollable content */}
-      <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-6">
+      <div className="flex-1 overflow-y-auto px-4 pb-6 sm:px-7 space-y-6">
         {/* ── Appearance ───────────────────────────────────────────── */}
         <section>
           <SectionHeader>Appearance</SectionHeader>
@@ -323,9 +325,9 @@ export default function SettingsTab() {
                   onChange={handleThemeChange}
                   ariaLabel="Theme"
                   options={[
-                    { value: 'system', icon: <Monitor size={15} /> },
-                    { value: 'light', icon: <Sun size={15} /> },
-                    { value: 'dark', icon: <Moon size={15} /> },
+                    { value: 'system', icon: <ComputerDesktopIcon width={15} height={15} /> },
+                    { value: 'light', icon: <SunIcon width={15} height={15} /> },
+                    { value: 'dark', icon: <MoonIcon width={15} height={15} /> },
                   ]}
                 />
               }
@@ -373,9 +375,20 @@ export default function SettingsTab() {
                   disabled={!currentSite}
                   onClick={toggleCurrentSiteAccess}
                 >
-                  <Globe2 size={14} />
+                  <GlobeAltIcon width={14} height={14} />
                   {currentSiteGranted ? 'Revoke' : 'Allow'}
                 </Button>
+              }
+            />
+            <Row
+              label="Verification field suggestions"
+              hint="Show matching codes on linked sites you’ve allowed."
+              control={
+                <Toggle
+                  checked={settings.fieldSuggestions !== false}
+                  onChange={(value) => updateSetting('fieldSuggestions', value)}
+                  label="Verification field suggestions"
+                />
               }
             />
             <Row
@@ -425,6 +438,17 @@ export default function SettingsTab() {
           <SectionHeader>Security</SectionHeader>
           <Card className="space-y-4">
             <Row
+              label="Backup reminders"
+              hint="Show a reminder when your accounts change."
+              control={
+                <Toggle
+                  label="Backup reminders"
+                  checked={settings.backupReminders !== false}
+                  onChange={(checked) => updateSetting('backupReminders', checked)}
+                />
+              }
+            />
+            <Row
               label="Clear clipboard after copy"
               hint="Wipe copied codes from the clipboard automatically."
               control={
@@ -466,10 +490,10 @@ export default function SettingsTab() {
                 className="group flex w-full items-center justify-between rounded-md bg-surface-2 px-3 py-2.5 transition-colors hover:bg-surface-hover"
               >
                 <span className="flex items-center gap-3 text-sm text-text">
-                  <KeyRound size={16} className="text-text-secondary" />
+                  <KeyIcon width={16} height={16} className="text-text-secondary" />
                   Change master password
                 </span>
-                <ChevronRight size={16} className="text-text-muted" />
+                <ChevronRightIcon width={16} height={16} className="text-text-muted" />
               </button>
 
               <button
@@ -477,10 +501,10 @@ export default function SettingsTab() {
                 className="group flex w-full items-center justify-between rounded-md bg-surface-2 px-3 py-2.5 transition-colors hover:bg-surface-hover"
               >
                 <span className="flex items-center gap-3 text-sm text-text">
-                  <Lock size={16} className="text-text-secondary" />
+                  <LockClosedIcon width={16} height={16} className="text-text-secondary" />
                   Lock now
                 </span>
-                <ChevronRight size={16} className="text-text-muted" />
+                <ChevronRightIcon width={16} height={16} className="text-text-muted" />
               </button>
             </div>
           </Card>
@@ -507,7 +531,7 @@ export default function SettingsTab() {
             {clearStep === 'confirm' && (
               <div className="space-y-3">
                 <div className="flex items-start gap-2">
-                  <AlertTriangle size={16} className="mt-0.5 flex-shrink-0 text-danger" />
+                  <ExclamationTriangleIcon width={16} height={16} className="mt-0.5 flex-shrink-0 text-danger" />
                   <p className="text-sm text-text">
                     Are you sure? This will delete all 2FA accounts and mail accounts.
                   </p>
@@ -533,7 +557,7 @@ export default function SettingsTab() {
                   onChange={(e) => setDeleteConfirmText(e.target.value)}
                   placeholder="Type DELETE"
                   invalid
-                  autoFocus
+                  data-dialog-autofocus
                 />
                 <div className="flex justify-end gap-2">
                   <Button variant="secondary" size="sm" onClick={cancelClear}>
@@ -545,7 +569,7 @@ export default function SettingsTab() {
                     onClick={handleClearAllData}
                     disabled={deleteConfirmText !== 'DELETE' || clearing}
                   >
-                    <Trash2 size={14} />
+                    <TrashIcon width={14} height={14} />
                     {clearing ? 'Clearing...' : 'Delete everything'}
                   </Button>
                 </div>
@@ -596,7 +620,7 @@ export default function SettingsTab() {
             className="space-y-3"
           >
             <div className="flex items-start gap-2 rounded-md bg-accent-soft px-3 py-2 text-accent">
-              <Fingerprint size={15} className="mt-0.5 flex-shrink-0" />
+              <FingerPrintIcon width={15} height={15} className="mt-0.5 flex-shrink-0" />
               <p className="text-xs">
                 Your password stays available as a fallback. You can turn this off anytime.
               </p>
@@ -608,7 +632,7 @@ export default function SettingsTab() {
                 onChange={(e) => setBioPassword(e.target.value)}
                 placeholder="Enter master password"
                 invalid={!!bioError}
-                autoFocus
+                data-dialog-autofocus
               />
             </Field>
           </form>

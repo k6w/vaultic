@@ -1,6 +1,8 @@
 import browser from 'webextension-polyfill';
 import type { ThemePreference } from './types';
 
+export const DEFAULT_THEME: ThemePreference = 'dark';
+
 const THEME_KEY = 'vaultic_theme';
 
 /** Resolve a preference to a concrete light/dark using the OS for 'system'. */
@@ -20,18 +22,18 @@ export function applyTheme(pref: ThemePreference): void {
   root.style.colorScheme = eff;
 }
 
-/** Best-effort synchronous apply at boot (OS heuristic) to avoid a flash. */
+/** Apply the default before reading the stored preference. */
 export function applyThemeSync(): void {
-  applyTheme('system');
+  applyTheme(DEFAULT_THEME);
 }
 
 export async function getStoredTheme(): Promise<ThemePreference> {
   try {
     const r = await browser.storage.local.get(THEME_KEY);
     const v = r[THEME_KEY];
-    return v === 'light' || v === 'dark' || v === 'system' ? v : 'system';
+    return v === 'light' || v === 'dark' || v === 'system' ? v : DEFAULT_THEME;
   } catch {
-    return 'system';
+    return DEFAULT_THEME;
   }
 }
 
@@ -41,4 +43,12 @@ export async function setStoredTheme(pref: ThemePreference): Promise<void> {
   } catch {
     /* storage unavailable — theme still applies for this session */
   }
+}
+
+export function observeStoredTheme(onChange: (preference: ThemePreference) => void): void {
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !(THEME_KEY in changes)) return;
+    const value = changes[THEME_KEY].newValue;
+    onChange(value === 'light' || value === 'dark' || value === 'system' ? value : DEFAULT_THEME);
+  });
 }

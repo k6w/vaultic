@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, EyeOff, CheckCircle2 } from 'lucide-react';
+import { CheckCircleIcon, EyeIcon, EyeSlashIcon } from '@heroicons/react/16/solid';
 import { sendMessage } from '@shared/messages';
 import { Modal, Button, Field, Input, IconButton } from '@shared/ui';
 
@@ -71,7 +71,7 @@ export default function PasswordChange({ onClose }: PasswordChangeProps) {
       onClick={onToggle}
       className="absolute right-1 top-1/2 -translate-y-1/2"
     >
-      {show ? <EyeOff size={16} /> : <Eye size={16} />}
+      {show ? <EyeSlashIcon width={16} height={16} /> : <EyeIcon width={16} height={16} />}
     </IconButton>
   );
 
@@ -97,7 +97,7 @@ export default function PasswordChange({ onClose }: PasswordChangeProps) {
     >
       {success ? (
         <div className="flex flex-col items-center py-4 text-center">
-          <CheckCircle2 size={44} className="mb-3 text-accent" />
+          <CheckCircleIcon width={44} height={44} className="mb-3 text-accent" />
           <p className="text-sm font-medium text-text">Password changed successfully</p>
           <p className="mt-1 text-xs text-text-secondary">Locking vault...</p>
         </div>

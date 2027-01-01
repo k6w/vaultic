@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Trash2, Folder as FolderIcon, Check } from 'lucide-react';
+import { CheckIcon, FolderIcon, PlusIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { v4 as uuidv4 } from 'uuid';
 import { sendMessage } from '@shared/messages';
 import type { Folder } from '@shared/types';
@@ -64,7 +64,7 @@ export default function FolderManager({
               placeholder="New folder name"
             />
             <Button size="md" onClick={addFolder} disabled={!name.trim() || busy}>
-              <Plus size={16} /> Add
+              <PlusIcon width={16} height={16} /> Add
             </Button>
           </div>
           <div className="flex items-center gap-1.5">
@@ -79,7 +79,7 @@ export default function FolderManager({
                 )}
                 style={{ background: c, boxShadow: color === c ? `0 0 0 2px ${c}` : undefined }}
               >
-                {color === c && <Check size={13} className="text-white" />}
+                {color === c && <CheckIcon width={13} height={13} className="text-white" />}
               </button>
             ))}
           </div>
@@ -88,7 +88,7 @@ export default function FolderManager({
         {/* Existing folders */}
         {sorted.length === 0 ? (
           <EmptyState
-            icon={<FolderIcon size={22} />}
+            icon={<FolderIcon width={22} height={22} />}
             title="No folders yet"
             description="Create a folder above to start organizing."
           />
@@ -103,7 +103,7 @@ export default function FolderManager({
                   className="flex-1 bg-transparent text-sm text-text focus:outline-none"
                 />
                 <IconButton label="Delete folder" size="sm" variant="ghost" onClick={() => remove(f.id)}>
-                  <Trash2 size={14} className="text-text-muted hover:text-danger" />
+                  <TrashIcon width={14} height={14} className="text-text-muted hover:text-danger" />
                 </IconButton>
               </div>
             ))}

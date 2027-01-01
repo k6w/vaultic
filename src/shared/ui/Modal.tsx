@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { XMarkIcon } from '@heroicons/react/16/solid';
 import { cn } from './cn';
 import { IconButton } from './Button';
 
@@ -35,17 +35,39 @@ export function Modal({
   hideClose,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  const titleId = `vaultic-dialog-title`;
-  const descriptionId = `vaultic-dialog-description`;
+  const dimmerRef = useRef<HTMLDivElement>(null);
+  const exitRef = useRef<Animation[]>([]);
+  const id = useId();
+  const titleId = `${id}-title`;
+  const descriptionId = `${id}-description`;
+
+  function dismiss() {
+    if (exitRef.current.length) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !panelRef.current || !dimmerRef.current) {
+      onClose();
+      return;
+    }
+
+    const timing = { duration: 130, easing: 'ease-in', fill: 'forwards' as const };
+    exitRef.current = [
+      panelRef.current.animate(
+        [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px) scale(.99)' }],
+        timing
+      ),
+      dimmerRef.current.animate([{ opacity: 1 }, { opacity: 0 }], timing),
+    ];
+    void Promise.all(exitRef.current.map((animation) => animation.finished)).then(onClose, () => {});
+  }
+
+  const dismissOnEscape = useEffectEvent(dismiss);
 
   useEffect(() => {
     if (!open) return;
-    returnFocusRef.current = document.activeElement as HTMLElement | null;
+    const returnFocus = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        dismissOnEscape();
       }
       if (e.key === 'Tab') trapFocus(e, panelRef.current);
     };
@@ -54,18 +76,22 @@ export function Modal({
     document.body.style.overflow = 'hidden';
     // Focus the first focusable element inside the panel.
     const t = window.setTimeout(() => {
-      const first = panelRef.current?.querySelector<HTMLElement>(
-        'input,textarea,select,button,[tabindex]'
-      );
-      first?.focus();
+      const panel = panelRef.current;
+      if (!panel || panel.contains(document.activeElement)) return;
+      const target = panel.querySelector<HTMLElement>('[data-dialog-autofocus]')
+        ?? panel.querySelector<HTMLElement>('input:not([type="hidden"]):not(:disabled), textarea:not(:disabled), select:not(:disabled)')
+        ?? panel.querySelector<HTMLElement>('button:not(:disabled)');
+      (target ?? panel).focus();
     }, 20);
     return () => {
       document.removeEventListener('keydown', onKey, true);
       document.body.style.overflow = prevOverflow;
       window.clearTimeout(t);
-      returnFocusRef.current?.focus();
+      exitRef.current.forEach((animation) => animation.cancel());
+      exitRef.current = [];
+      returnFocus?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -78,13 +104,15 @@ export function Modal({
       aria-describedby={description ? descriptionId : undefined}
     >
       <div
-        className="absolute inset-0 bg-overlay backdrop-blur-sm animate-fade-in"
-        onClick={onClose}
+        ref={dimmerRef}
+        className="surface-dimmer absolute inset-0 bg-overlay backdrop-blur-xs"
+        onClick={dismiss}
       />
       <div
         ref={panelRef}
+        tabIndex={-1}
         className={cn(
-          'relative w-full bg-surface-1 border border-border rounded-xl shadow-pop',
+          'surface-dialog relative w-full bg-surface-1 border border-border-strong rounded-2xl',
           'animate-pop-in max-h-[calc(100vh-2rem)] flex flex-col',
           sizes[size]
         )}
@@ -93,7 +121,7 @@ export function Modal({
           <div className="flex items-start gap-3 px-5 pt-5 pb-3">
             <div className="flex-1 min-w-0">
               {title && (
-                <h2 id={titleId} className="font-display text-base font-semibold text-text leading-tight">
+                <h2 id={titleId} className="font-display text-xl font-semibold tracking-tight text-text leading-tight">
                   {title}
                 </h2>
               )}
@@ -102,8 +130,8 @@ export function Modal({
               )}
             </div>
             {!hideClose && (
-              <IconButton label="Close" size="sm" onClick={onClose} className="-mr-1.5 -mt-1">
-                <X size={18} />
+              <IconButton label="Close" size="sm" onClick={dismiss} className="-mr-1.5 -mt-1">
+                <XMarkIcon width={18} height={18} />
               </IconButton>
             )}
           </div>

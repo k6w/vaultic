@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { ArrowLeft, Download, Image, Paperclip, Trash2 } from 'lucide-react';
+import { ArrowDownTrayIcon, ArrowLeftIcon, PaperClipIcon, PhotoIcon, TrashIcon } from '@heroicons/react/16/solid';
 import { useMail } from '@hooks/useMail';
 import type { MailMessageDetail } from '@shared/types';
 import { Button, IconButton, Spinner } from '@shared/ui';
 import { sendMessage } from '@shared/messages';
 import { useVault } from '@hooks/useVault';
+import { emailHtmlText, detectVerificationCode } from '@shared/mail-codes';
+import MailCode from './MailCode';
 
 interface MessageViewerProps {
   accountId: string;
@@ -137,13 +139,17 @@ export default function MessageViewer({ accountId, messageId, onBack }: MessageV
 
   if (!message) return null;
 
+  const verificationCode = detectVerificationCode(
+    message.subject ?? '', message.text ?? '', ...(message.html ?? []).slice(0, 2).map(emailHtmlText)
+  );
+
   return (
-    <div className="flex flex-col h-full">
+    <div className="section-enter flex flex-col h-full">
       {/* Toolbar */}
-      <header className="flex items-center justify-between px-3 h-14 border-b border-border">
+      <header className="flex shrink-0 items-center justify-between px-4 py-3 sm:px-7">
         <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft size={16} />
-          Back
+          <ArrowLeftIcon width={16} height={16} />
+          Back to inbox
         </Button>
 
         <div className="flex items-center gap-1">
@@ -164,24 +170,24 @@ export default function MessageViewer({ accountId, messageId, onBack }: MessageV
               onClick={() => setConfirmDelete(true)}
               className="hover:text-danger"
             >
-              <Trash2 size={16} />
+              <TrashIcon width={16} height={16} />
             </IconButton>
           )}
         </div>
       </header>
 
       {/* Message content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-7">
         {/* Message header */}
-        <div className="px-4 py-4 border-b border-border">
-          <h2 className="font-display text-lg font-semibold text-text mb-3">
+        <div className="border-t border-border py-4 sm:py-5">
+          <h1 className="mb-4 text-xl font-semibold tracking-tight break-words text-text sm:text-2xl">
             {message.subject || '(No subject)'}
-          </h2>
+          </h1>
 
           <div className="space-y-1.5">
             <div className="flex items-start gap-2">
               <span className="text-xs text-text-muted w-10 pt-0.5 flex-shrink-0">From</span>
-              <div className="text-sm">
+              <div className="min-w-0 text-sm break-words">
                 {message.from?.name && (
                   <span className="text-text font-medium">{message.from.name} </span>
                 )}
@@ -190,7 +196,7 @@ export default function MessageViewer({ accountId, messageId, onBack }: MessageV
             </div>
             <div className="flex items-start gap-2">
               <span className="text-xs text-text-muted w-10 pt-0.5 flex-shrink-0">To</span>
-              <div className="text-sm text-text-secondary">
+              <div className="min-w-0 text-sm break-words text-text-secondary">
                 {(message.to ?? []).map((t) => t.address).join(', ') || 'unknown'}
               </div>
             </div>
@@ -199,6 +205,13 @@ export default function MessageViewer({ accountId, messageId, onBack }: MessageV
               <span className="text-sm text-text-secondary">{message.createdAt ? formatFullDate(message.createdAt) : 'Unknown date'}</span>
             </div>
           </div>
+
+          {verificationCode && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-text-secondary">Verification code</span>
+              <MailCode code={verificationCode} clearSeconds={vault?.settings.clipboardClearSeconds ?? 0} />
+            </div>
+          )}
 
           {/* Attachments */}
           {message.attachments && message.attachments.length > 0 && (
@@ -211,10 +224,10 @@ export default function MessageViewer({ accountId, messageId, onBack }: MessageV
                   disabled={downloadingId === att.id}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-surface-2 border border-border rounded-md text-xs text-text-secondary hover:text-text hover:border-border-strong transition-colors duration-150"
                 >
-                  <Paperclip size={12} />
+                  <PaperClipIcon width={12} height={12} />
                   <span className="truncate max-w-[150px]">{att.filename}</span>
                   <span className="text-text-muted">({formatFileSize(att.size)})</span>
-                  <Download size={12} />
+                  <ArrowDownTrayIcon width={12} height={12} />
                 </button>
               ))}
             </div>
@@ -223,12 +236,12 @@ export default function MessageViewer({ accountId, messageId, onBack }: MessageV
         </div>
 
         {/* Body */}
-        <div className="px-4 py-4">
+        <div className="mt-3 border-t border-border py-4 sm:py-5">
           {htmlContent ? (
             <div>
               {!allowRemote && (
                 <Button size="sm" variant="secondary" className="mb-3" onClick={() => setAllowRemote(true)}>
-                  <Image size={14} /> Load remote images
+                  <PhotoIcon width={14} height={14} /> Load remote images
                 </Button>
               )}
               <iframe
@@ -239,7 +252,7 @@ export default function MessageViewer({ accountId, messageId, onBack }: MessageV
               />
             </div>
           ) : (
-            <pre className="text-sm text-text-secondary whitespace-pre-wrap font-sans leading-relaxed">
+            <pre className="text-sm text-text-secondary whitespace-pre-wrap break-words font-sans leading-relaxed">
               {message.text || '(No content)'}
             </pre>
           )}

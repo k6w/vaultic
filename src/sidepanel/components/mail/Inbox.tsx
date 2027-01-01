@@ -1,15 +1,27 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowLeft, Check, Copy, Inbox as InboxIcon, Paperclip, RefreshCw } from 'lucide-react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  ArrowLeftIcon,
+  ArrowPathIcon,
+  CheckIcon,
+  InboxIcon,
+  LinkIcon,
+  PaperClipIcon,
+  Square2StackIcon,
+} from '@heroicons/react/16/solid';
 import { useMail } from '@hooks/useMail';
-import type { MailAccount, MailMessage } from '@shared/types';
+import type { MailAccount, MailMessage, MailMessageDetail } from '@shared/types';
 import { Button, IconButton, Spinner, EmptyState, cn } from '@shared/ui';
 import { sendMessage } from '@shared/messages';
+import { emailHtmlText, detectVerificationCode, mentionsVerificationCode } from '@shared/mail-codes';
+import MailCode from './MailCode';
 
 interface InboxProps {
   accountId: string;
   account: MailAccount;
+  clearSeconds: number;
   onSelectMessage: (id: string) => void;
   onBack: () => void;
+  onSites: () => void;
 }
 
 function formatRelativeTime(dateStr: string): string {
@@ -29,13 +41,45 @@ function formatRelativeTime(dateStr: string): string {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-export default function Inbox({ accountId, account, onSelectMessage, onBack }: InboxProps) {
+export default function Inbox({ accountId, account, clearSeconds, onSelectMessage, onBack, onSites }: InboxProps) {
   const { getMessages, loading, error } = useMail();
   const [messages, setMessages] = useState<MailMessage[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [copiedAddress, setCopiedAddress] = useState(false);
+  const [detailCodes, setDetailCodes] = useState<Record<string, string | null>>({});
+  const previews = useMemo(() => new Map(messages.map((message) => [
+    message.id, detectVerificationCode(message.subject ?? '', message.intro ?? '', `${message.subject}
+${message.intro}`),
+  ])), [messages]);
+
+  useEffect(() => {
+    const candidates = messages.filter((message) => !previews.get(message.id)
+      && !(message.id in detailCodes)
+      && mentionsVerificationCode(`${message.subject} ${message.intro}`)).slice(0, 3);
+    if (!candidates.length) return;
+    let active = true;
+    async function checkDetails() {
+      const result: Record<string, string | null> = {};
+      for (const candidate of candidates) {
+        if (!active) return;
+        try {
+          const { message } = await sendMessage<{ message?: MailMessageDetail }>({
+            type: 'MAIL_GET_MESSAGE', accountId, messageId: candidate.id,
+          });
+          result[candidate.id] = message ? detectVerificationCode(
+            message.subject ?? '', message.text ?? '', ...(message.html ?? []).slice(0, 2).map(emailHtmlText)
+          ) : null;
+        } catch {
+          result[candidate.id] = null;
+        }
+      }
+      if (active) setDetailCodes((previous) => ({ ...previous, ...result }));
+    }
+    void checkDetails();
+    return () => { active = false; };
+  }, [accountId, messages, previews, detailCodes]);
 
   const fetchMessages = useCallback(async (pageNum: number = 1) => {
     const result = await getMessages(accountId, pageNum);
@@ -88,40 +132,45 @@ export default function Inbox({ accountId, account, onSelectMessage, onBack }: I
   const hasMore = messages.length < total;
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="section-enter flex flex-col h-full">
       {/* Header */}
-      <header className="flex items-center gap-2 px-3 h-14 border-b border-border">
+      <header className="flex shrink-0 items-center gap-2 px-4 py-4 sm:px-7">
         <IconButton label="Back to accounts" size="sm" onClick={onBack}>
-          <ArrowLeft size={17} />
+          <ArrowLeftIcon width={17} height={17} />
         </IconButton>
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <p className="text-sm font-medium text-text truncate">{account.address}</p>
+            <h1 className="truncate text-base font-semibold tracking-tight text-text sm:text-xl">{account.label || account.address}</h1>
             <button
               onClick={handleCopyAddress}
               className="flex-shrink-0 p-0.5 text-text-muted hover:text-text transition-colors duration-150"
               title="Copy address"
+              aria-label="Copy address"
             >
               {copiedAddress ? (
-                <Check size={12} className="text-accent" />
+                <CheckIcon width={12} height={12} className="text-accent" />
               ) : (
-                <Copy size={12} />
+                <Square2StackIcon width={12} height={12} />
               )}
             </button>
           </div>
-          <p className="text-[11px] text-text-muted">{total} message{total !== 1 ? 's' : ''}</p>
+          {account.label && <p className="truncate text-xs text-text-secondary">{account.address}</p>}
+          <p className="text-xs text-text-muted">{total} message{total !== 1 ? 's' : ''}</p>
         </div>
 
+        <IconButton label="Inbox linked sites" size="sm" onClick={onSites}>
+          <LinkIcon width={16} height={16} />
+        </IconButton>
         <IconButton label="Refresh" size="sm" onClick={handleRefresh} disabled={loading}>
-          <RefreshCw size={15} className={cn(loading && 'animate-spin')} />
+          <ArrowPathIcon width={15} height={15} className={cn(loading && 'animate-spin')} />
         </IconButton>
       </header>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-7">
         {error && (
-          <div className="mx-3 mt-2 bg-danger-soft border border-border rounded-lg px-3 py-2">
+          <div className="mb-3 bg-danger-soft border border-border rounded-lg px-3 py-2">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-danger flex-1">{error}</p>
               <Button size="sm" variant="danger" onClick={handleRefresh} disabled={loading}>
@@ -134,54 +183,59 @@ export default function Inbox({ accountId, account, onSelectMessage, onBack }: I
         {!loading && messages.length === 0 ? (
           <EmptyState
             className="h-full"
-            icon={<InboxIcon size={26} />}
+            icon={<InboxIcon width={26} height={26} />}
             title="No messages yet"
             description="New mail lands here automatically. Send anything to this address to see it appear."
           />
         ) : (
-          <div className="px-2 py-2 space-y-0.5">
-            {messages.map((msg) => (
-              <button
-                key={msg.id}
-                onClick={() => onSelectMessage(msg.id)}
-                className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-surface-hover active:bg-surface-2 transition-colors duration-150"
-              >
-                <div className="flex items-start gap-2.5">
-                  {/* Unread indicator */}
-                  <div className="flex-shrink-0 mt-1.5">
-                    {!msg.seen ? (
-                      <div className="w-2 h-2 rounded-full bg-accent" />
-                    ) : (
-                      <div className="w-2 h-2" />
-                    )}
-                  </div>
+          <div className="border-t border-border">
+            {messages.map((msg) => {
+              const code = previews.get(msg.id) ?? detailCodes[msg.id];
+              return (
+                <div key={msg.id} className="flex items-center border-b border-border hover:bg-surface-1">
+                  <button
+                    onClick={() => onSelectMessage(msg.id)}
+                    className="min-w-0 flex-1 px-2 py-3 text-left transition-colors active:bg-surface-2"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      {/* Unread indicator */}
+                      <div className="flex-shrink-0 mt-1.5">
+                        {!msg.seen ? (
+                          <div className="w-2 h-2 rounded-full bg-accent" />
+                        ) : (
+                          <div className="w-2 h-2" />
+                        )}
+                      </div>
 
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-0.5">
-                      <p className={cn('text-sm truncate', !msg.seen ? 'font-semibold text-text' : 'text-text-secondary')}>
-                        {msg.from?.name || msg.from?.address || 'Unknown'}
-                      </p>
-                      <span className="flex-shrink-0 text-[11px] text-text-muted">
-                        {formatRelativeTime(msg.createdAt)}
-                      </span>
-                    </div>
-                    <p className={cn('text-sm truncate', !msg.seen ? 'font-medium text-text' : 'text-text-secondary')}>
-                      {msg.subject || '(No subject)'}
-                    </p>
-                    {msg.intro && (
-                      <p className="text-xs text-text-muted truncate mt-0.5">{msg.intro}</p>
-                    )}
-                  </div>
+                      {/* Content */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 mb-0.5">
+                          <p className={cn('text-sm truncate', !msg.seen ? 'font-semibold text-text' : 'text-text-secondary')}>
+                            {msg.from?.name || msg.from?.address || 'Unknown'}
+                          </p>
+                          <span className="flex-shrink-0 text-[11px] text-text-muted">
+                            {formatRelativeTime(msg.createdAt)}
+                          </span>
+                        </div>
+                        <p className={cn('text-sm truncate', !msg.seen ? 'font-medium text-text' : 'text-text-secondary')}>
+                          {msg.subject || '(No subject)'}
+                        </p>
+                        {msg.intro && (
+                          <p className="text-xs text-text-muted truncate mt-0.5">{msg.intro}</p>
+                        )}
+                      </div>
 
-                  {msg.hasAttachments && (
-                    <div className="flex-shrink-0 mt-1">
-                      <Paperclip size={12} className="text-text-muted" />
+                      {msg.hasAttachments && (
+                        <div className="flex-shrink-0 mt-1">
+                          <PaperClipIcon width={12} height={12} className="text-text-muted" />
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </button>
+                  {code && <MailCode code={code} clearSeconds={clearSeconds} />}
                 </div>
-              </button>
-            ))}
+              );
+            })}
 
             {hasMore && (
               <div className="px-2 py-2">

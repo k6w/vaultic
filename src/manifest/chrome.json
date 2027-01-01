@@ -6,6 +6,7 @@
   "permissions": [
     "storage",
     "alarms",
+    "downloads",
     "contextMenus",
     "activeTab",
     "scripting",

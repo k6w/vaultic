@@ -2,8 +2,8 @@ import { forwardRef } from 'react';
 import { cn } from './cn';
 
 const fieldBase =
-  'w-full bg-surface-2 border border-border text-text rounded-md text-sm ' +
-  'placeholder:text-text-muted transition-colors duration-150 ' +
+  'field-well w-full bg-surface-1 border border-border text-text rounded-md text-sm ' +
+  'placeholder:text-text-muted ' +
   'focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent ' +
   'disabled:opacity-60';
 

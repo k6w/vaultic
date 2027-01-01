@@ -29,6 +29,18 @@ export interface Folder {
   order: number;
 }
 
+export interface InboxSite {
+  origin: string;
+  senderDomain: string;
+}
+
+export interface FieldSuggestion {
+  id: string;
+  kind: 'authenticator' | 'email';
+  title: string;
+  subtitle?: string;
+}
+
 export interface MailAccount {
   id: string;
   address: string;
@@ -36,6 +48,7 @@ export interface MailAccount {
   token?: string;
   label?: string;
   lastSeenMessageId?: string;
+  sites?: InboxSite[];
   unreadCount?: number;
   createdAt: number;
 }
@@ -83,12 +96,26 @@ export interface MailAttachment {
   downloadUrl: string;
 }
 
+export interface AccountViewFilter {
+  query: string;
+  folder: string;
+  pinnedOnly: boolean;
+}
+
+export interface SavedView extends AccountViewFilter {
+  id: string;
+  name: string;
+}
+
 export interface VaultData {
   schemaVersion: 2;
   accounts: TwoFactorAccount[];
   mailAccounts: MailAccount[];
   folders: Folder[];
   settings: UserSettings;
+  savedViews?: SavedView[];
+  accountRevision?: number;
+  lastBackupAccountRevision?: number;
 }
 
 export type ThemePreference = 'light' | 'dark' | 'system';
@@ -106,10 +133,12 @@ export interface UserSettings {
   listDensity: ListDensity;
   /** Enables persistent helpers only on origins granted through optional permissions. */
   pageIntegrationEnabled: boolean;
+  fieldSuggestions?: boolean;
   /** Block remote images and other tracking resources in email by default. */
   blockRemoteMailContent: boolean;
   /** Timestamp of the latest successful full backup. */
   lastBackupAt?: number;
+  backupReminders?: boolean;
 }
 
 export interface EncryptedVault {
@@ -132,16 +161,24 @@ export type BackgroundMessage =
   | { type: 'ADD_ACCOUNT'; account: TwoFactorAccount }
   | { type: 'UPDATE_ACCOUNT'; account: TwoFactorAccount }
   | { type: 'DELETE_ACCOUNT'; accountId: string }
+  | { type: 'DELETE_DUPLICATE_ACCOUNT'; accountId: string; updatedAt: number }
+  | { type: 'SET_ACCOUNT_SITE'; accountId: string; origin: string; linked: boolean }
+  | { type: 'SAVE_ACCOUNT_VIEW'; view: SavedView }
+  | { type: 'DELETE_ACCOUNT_VIEW'; viewId: string }
+  | { type: 'MARK_BACKUP_COMPLETE'; accountRevision: number; exportedAt: number }
   | { type: 'REORDER_ACCOUNTS'; orderedIds: string[] }
   | { type: 'BULK_UPDATE_ACCOUNTS'; accounts: TwoFactorAccount[] }
   | { type: 'BULK_DELETE_ACCOUNTS'; accountIds: string[] }
   | { type: 'ADD_FOLDER'; folder: Folder }
   | { type: 'UPDATE_FOLDER'; folder: Folder }
   | { type: 'DELETE_FOLDER'; folderId: string }
-  | { type: 'GENERATE_TOTP'; accountId: string }
+  | { type: 'GENERATE_TOTP'; accountId: string; waitForFresh?: boolean }
   | { type: 'MAIL_GET_DOMAINS' }
   | { type: 'MAIL_CREATE_ACCOUNT'; address: string; password: string }
   | { type: 'MAIL_DELETE_ACCOUNT'; accountId: string }
+  | { type: 'SET_INBOX_SITE'; accountId: string; origin: string; senderDomain?: string; linked: boolean }
+  | { type: 'LIST_FIELD_SUGGESTIONS'; kind: 'authenticator' | 'email'; recipients: string[]; digits?: number; maxDigits?: number }
+  | { type: 'USE_FIELD_SUGGESTION'; sessionId: string; choiceId: string }
   | { type: 'MAIL_GET_MESSAGES'; accountId: string; page?: number }
   | { type: 'MAIL_GET_MESSAGE'; accountId: string; messageId: string }
   | { type: 'MAIL_DELETE_MESSAGE'; accountId: string; messageId: string }
@@ -156,11 +193,12 @@ export type BackgroundMessage =
   | { type: 'CLEAR_ALL_DATA' }
   | { type: 'EXPORT_VAULT' }
   | { type: 'IMPORT_ACCOUNTS'; accounts: TwoFactorAccount[] }
-  | { type: 'IMPORT_BACKUP_DATA'; folders: Folder[]; mailAccounts: MailAccount[]; settings?: Partial<UserSettings> };
+  | { type: 'IMPORT_BACKUP_DATA'; accounts?: TwoFactorAccount[]; folders: Folder[]; mailAccounts: MailAccount[]; settings?: Partial<UserSettings>; savedViews?: SavedView[] };
 
 // Content script messages
 export type ContentMessage =
   | { type: 'SCAN_PAGE_QR' }
   | { type: 'SCAN_IMAGE_QR'; srcUrl: string }
   | { type: 'QR_SCAN_RESULT'; accounts: Partial<TwoFactorAccount>[] }
-  | { type: 'FILL_CODE'; code: string };
+  | { type: 'FILL_CODE'; code: string }
+  | { type: 'INVALIDATE_FIELD_SUGGESTIONS' };

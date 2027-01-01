@@ -1,41 +1,59 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { ThemePreference } from '@shared/types';
-import { applyTheme, getStoredTheme, setStoredTheme } from '@shared/theme';
+import { DEFAULT_THEME, applyTheme, effectiveTheme, getStoredTheme, observeStoredTheme, setStoredTheme } from '@shared/theme';
 
-/**
- * Reads the persisted theme preference, applies it to the document root, and
- * keeps `system` in sync with the OS. `setTheme` persists + applies immediately.
- * The preference is stored outside the encrypted vault so the lock screen
- * themes correctly before unlock.
- */
-export function useTheme() {
-  const [theme, setThemeState] = useState<ThemePreference>('system');
+let theme = DEFAULT_THEME;
+let initialized = false;
+let revision = 0;
+const listeners = new Set<() => void>();
 
-  useEffect(() => {
-    let active = true;
-    getStoredTheme().then((p) => {
-      if (!active) return;
-      setThemeState(p);
-      applyTheme(p);
+function updateTheme(preference: ThemePreference) {
+  revision += 1;
+  theme = preference;
+  applyTheme(preference);
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (!initialized) {
+    initialized = true;
+    const initialRevision = revision;
+    observeStoredTheme(updateTheme);
+    void getStoredTheme().then((preference) => {
+      if (revision === initialRevision) updateTheme(preference);
     });
-    return () => {
-      active = false;
-    };
-  }, []);
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (theme !== 'system') return;
+      applyTheme(theme);
+      listeners.forEach((listener) => listener());
+    });
+  }
+  return () => { listeners.delete(listener); };
+}
 
-  useEffect(() => {
-    if (theme !== 'system') return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => applyTheme('system');
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, [theme]);
+function getSnapshot() {
+  return theme;
+}
 
-  const setTheme = useCallback((p: ThemePreference) => {
-    setThemeState(p);
-    applyTheme(p);
-    void setStoredTheme(p);
-  }, []);
+function setTheme(preference: ThemePreference) {
+  updateTheme(preference);
+  void setStoredTheme(preference);
+}
 
-  return { theme, setTheme };
+function getResolvedSnapshot() {
+  return effectiveTheme(theme);
+}
+
+function toggleTheme() {
+  setTheme(getResolvedSnapshot() === 'dark' ? 'light' : 'dark');
+}
+
+export function useTheme() {
+  return {
+    theme: useSyncExternalStore(subscribe, getSnapshot),
+    resolvedTheme: useSyncExternalStore(subscribe, getResolvedSnapshot),
+    setTheme,
+    toggleTheme,
+  };
 }

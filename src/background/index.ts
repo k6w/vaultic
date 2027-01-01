@@ -11,10 +11,10 @@ import { pollMail, setupMailPolling } from './mail-poller';
  * Re-registers context menus and alarms which may be lost on SW restart.
  */
 function initialize() {
+  void syncPageIntegration();
   setupContextMenu();
   chrome.alarms.clear('totpRefresh');
   chrome.action.setBadgeText({ text: '' });
-  void syncPageIntegration();
   setupMailPolling();
 }
 
@@ -48,7 +48,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 // Context menu handling
-chrome.contextMenus.onClicked.addListener(handleContextMenuClick);
 watchPageIntegrationPermissions();
+chrome.contextMenus?.onClicked.addListener(handleContextMenuClick);
 
 console.log('Vaultic background service worker loaded');

@@ -12,12 +12,14 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoDetectQR: true,
   notifyNewMail: true,
   autoLockMinutes: 5,
-  theme: 'system',
+  theme: 'dark',
   clipboardClearSeconds: 20,
   biometricUnlock: false,
   listDensity: 'comfortable',
   pageIntegrationEnabled: false,
+  fieldSuggestions: true,
   blockRemoteMailContent: true,
+  backupReminders: true,
 };
 
 export const DEFAULT_VAULT: VaultData = {
@@ -26,6 +28,9 @@ export const DEFAULT_VAULT: VaultData = {
   mailAccounts: [],
   folders: [],
   settings: DEFAULT_SETTINGS,
+  savedViews: [],
+  accountRevision: 0,
+  lastBackupAccountRevision: 0,
 };
 
 /**
@@ -33,9 +38,20 @@ export const DEFAULT_VAULT: VaultData = {
  * sensible defaults (folders array, widened settings). Non-destructive.
  */
 export function migrateVault(vault: Partial<VaultData>): VaultData {
+  const seenIds = new Set<string>();
+  const accounts = (vault.accounts ?? []).map((account) => {
+    if (seenIds.has(account.id)) return { ...account, id: crypto.randomUUID() };
+    seenIds.add(account.id);
+    return account;
+  });
+  const lastBackupAt = vault.settings?.lastBackupAt;
+  const needsBackup = accounts.some((account) => !lastBackupAt || account.updatedAt > lastBackupAt);
   return {
     schemaVersion: 2,
-    accounts: vault.accounts ?? [],
+    accounts,
+    savedViews: vault.savedViews ?? [],
+    accountRevision: vault.accountRevision ?? (needsBackup ? 1 : 0),
+    lastBackupAccountRevision: vault.lastBackupAccountRevision ?? 0,
     mailAccounts: vault.mailAccounts ?? [],
     folders: vault.folders ?? [],
     settings: { ...DEFAULT_SETTINGS, ...(vault.settings ?? {}) },

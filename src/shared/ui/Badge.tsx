@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { XMarkIcon } from '@heroicons/react/16/solid';
 import { cn } from './cn';
 
 type Tone = 'neutral' | 'accent' | 'warning' | 'danger';
@@ -22,7 +22,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-full border',
+        'inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-sm border',
         tones[tone],
         className
       )}
@@ -45,7 +45,7 @@ export function Tag({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 pl-2 pr-1.5 py-0.5 text-[11px] font-medium rounded-full',
+        'inline-flex items-center gap-1 pl-2 pr-1.5 py-0.5 text-[11px] font-medium rounded-sm',
         'bg-accent-soft text-accent',
         className
       )}
@@ -58,7 +58,7 @@ export function Tag({
           className="rounded-full hover:bg-black/10 dark:hover:bg-white/10 p-0.5"
           aria-label="Remove tag"
         >
-          <X size={11} />
+          <XMarkIcon width={11} height={11} />
         </button>
       )}
     </span>

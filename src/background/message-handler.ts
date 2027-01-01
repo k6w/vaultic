@@ -12,6 +12,11 @@ import {
 import { isVaultInitialized, clearVault } from '@shared/storage';
 import { encrypt, decrypt } from '@shared/crypto';
 import { readEncryptedVault, writeEncryptedVault } from '@shared/storage';
+import { findDuplicates, mergeAccounts, normalizeOrigin, parseSavedView } from '@shared/accounts';
+import { invalidateFieldPickers } from './page-integration';
+import { listFieldSuggestions, useFieldSuggestion } from './field-suggestions';
+import { normalizeSenderDomain } from '@shared/field-suggestions';
+import { nextFreshCodeAt } from '@shared/smart-copy';
 import { generateTOTP } from '@shared/totp';
 import { MailTmClient } from '@shared/mail-api';
 import type { BackgroundMessage, MailAccount, VaultData } from '@shared/types';
@@ -55,6 +60,8 @@ function bufferToBase64(buffer: ArrayBuffer): string {
 const CONTENT_SCRIPT_MESSAGES = new Set<BackgroundMessage['type']>([
   'GET_SETTINGS',
   'QR_DETECTED',
+  'LIST_FIELD_SUGGESTIONS',
+  'USE_FIELD_SUGGESTION',
 ]);
 
 const MUTATING_MESSAGES = new Set<BackgroundMessage['type']>([
@@ -63,8 +70,9 @@ const MUTATING_MESSAGES = new Set<BackgroundMessage['type']>([
   'UPDATE_FOLDER', 'DELETE_FOLDER', 'MAIL_CREATE_ACCOUNT', 'MAIL_DELETE_ACCOUNT',
   'MAIL_DELETE_MESSAGE', 'UPDATE_SETTINGS', 'CHANGE_PASSWORD', 'CLEAR_ALL_DATA',
   'IMPORT_ACCOUNTS', 'QR_DETECTED',
-  'IMPORT_BACKUP_DATA',
-  'MAIL_MARK_SEEN',
+  'IMPORT_BACKUP_DATA', 'DELETE_DUPLICATE_ACCOUNT', 'SET_ACCOUNT_SITE',
+  'SAVE_ACCOUNT_VIEW', 'DELETE_ACCOUNT_VIEW', 'MARK_BACKUP_COMPLETE',
+  'MAIL_MARK_SEEN', 'SET_INBOX_SITE',
 ]);
 
 let mutationQueue: Promise<unknown> = Promise.resolve();
@@ -78,10 +86,12 @@ export async function handleMessage(message: unknown, sender: unknown): Promise<
 
   const source = sender as browser.Runtime.MessageSender | undefined;
   if (source?.id && source.id !== browser.runtime.id) return { error: 'Unauthorized sender' };
-  if (source?.tab && !CONTENT_SCRIPT_MESSAGES.has(message.type)) {
+  // The manager can also open in a regular tab, so tab presence alone does not identify a content script.
+  const isExtensionPage = source?.url?.startsWith(browser.runtime.getURL('/')) ?? false;
+  if (source?.tab && !isExtensionPage && !CONTENT_SCRIPT_MESSAGES.has(message.type)) {
     return { error: 'This action is not available from a web page' };
   }
-  if (!source?.tab && !['GET_LOCK_STATUS', 'IS_VAULT_INITIALIZED', 'UNLOCK'].includes(message.type)) {
+  if ((!source?.tab || isExtensionPage) && !['GET_LOCK_STATUS', 'IS_VAULT_INITIALIZED', 'UNLOCK'].includes(message.type)) {
     resetAutoLockAlarm();
   }
 
@@ -95,9 +105,37 @@ export async function handleMessage(message: unknown, sender: unknown): Promise<
 
 async function handleMessageInternal(
   message: BackgroundMessage,
-  _sender: unknown,
+  sender: unknown,
 ): Promise<unknown> {
   switch (message.type) {
+    case 'LIST_FIELD_SUGGESTIONS':
+      return listFieldSuggestions(message.kind, message.recipients, message.digits, message.maxDigits, sender as browser.Runtime.MessageSender | undefined);
+
+    case 'USE_FIELD_SUGGESTION':
+      return useFieldSuggestion(message.sessionId, message.choiceId, sender as browser.Runtime.MessageSender | undefined);
+
+    case 'SET_INBOX_SITE': {
+      const vault = getVault();
+      if (!vault) return { error: 'Vault is locked' };
+      const origin = typeof message.origin === 'string' ? normalizeOrigin(message.origin.trim()) : null;
+      if (!origin) return { error: 'Enter an HTTPS site' };
+      const senderDomain = normalizeSenderDomain(message.senderDomain ?? new URL(origin).hostname);
+      if (message.linked && !senderDomain) return { error: 'Enter a sender domain without a path' };
+      const account = vault.mailAccounts.find((item) => item.id === message.accountId);
+      if (!account) return { error: 'Inbox not found' };
+      await saveVault((current) => ({
+        ...current,
+        mailAccounts: current.mailAccounts.map((item) => {
+          if (item.id !== account.id) return item;
+          const sites = (item.sites ?? []).filter((site) => site.origin !== origin);
+          if (message.linked && senderDomain) sites.push({ origin, senderDomain });
+          return { ...item, sites };
+        }),
+      }));
+      void invalidateFieldPickers();
+      return { success: true };
+    }
+
     case 'GET_LOCK_STATUS': {
       return { locked: isLocked() };
     }
@@ -245,6 +283,72 @@ async function handleMessageInternal(
       return { success: true };
     }
 
+    case 'SET_ACCOUNT_SITE': {
+      const vault = getVault();
+      if (!vault) return { error: 'Vault is locked' };
+      const origin = normalizeOrigin(message.origin.trim());
+      if (!origin) return { error: 'Enter an HTTPS site' };
+      const account = vault.accounts.find((item) => item.id === message.accountId);
+      if (!account) return { error: 'Account not found' };
+      const existing = (account.origins ?? []).filter((item) => item.toLowerCase() !== origin);
+      const origins = message.linked ? [...existing, origin] : existing;
+      if (JSON.stringify(origins) !== JSON.stringify(account.origins ?? [])) {
+        const updated = { ...account, origins, updatedAt: Date.now() };
+        await saveVault({ ...vault, accounts: vault.accounts.map((item) => item.id === account.id ? updated : item) });
+      }
+      return { success: true };
+    }
+
+    case 'DELETE_DUPLICATE_ACCOUNT': {
+      const vault = getVault();
+      if (!vault) return { error: 'Vault is locked' };
+      const account = vault.accounts.find((item) => item.id === message.accountId);
+      const duplicate = account && account.updatedAt === message.updatedAt
+        && findDuplicates(vault.accounts).some((group) => group.accounts.some((item) => item.id === account.id));
+      if (!duplicate) return { error: 'This account changed or is no longer a duplicate. Review the list again.' };
+      await saveVault({ ...vault, accounts: vault.accounts.filter((item) => item.id !== message.accountId) });
+      return { success: true };
+    }
+
+    case 'SAVE_ACCOUNT_VIEW': {
+      const vault = getVault();
+      if (!vault) return { error: 'Vault is locked' };
+      const view = parseSavedView(message.view);
+      if (!view) return { error: 'Enter a name of up to 60 characters and choose a valid filter' };
+      const views = vault.savedViews ?? [];
+      if (views.some((item) => item.id !== view.id && item.name.toLowerCase() === view.name.toLowerCase())) {
+        return { error: 'A view with this name already exists' };
+      }
+      const updated = views.some((item) => item.id === view.id)
+        ? views.map((item) => item.id === view.id ? view : item)
+        : [...views, view];
+      await saveVault({ ...vault, savedViews: updated });
+      return { success: true };
+    }
+
+    case 'DELETE_ACCOUNT_VIEW': {
+      const vault = getVault();
+      if (!vault) return { error: 'Vault is locked' };
+      const savedViews = (vault.savedViews ?? []).filter((view) => view.id !== message.viewId);
+      await saveVault({ ...vault, savedViews });
+      return { success: true };
+    }
+
+    case 'MARK_BACKUP_COMPLETE': {
+      const vault = getVault();
+      if (!vault) return { error: 'Vault is locked' };
+      if (!Number.isSafeInteger(message.accountRevision) || message.accountRevision < 0
+        || message.accountRevision > (vault.accountRevision ?? 0) || !Number.isFinite(message.exportedAt)) {
+        return { error: 'Invalid backup snapshot' };
+      }
+      await saveVault({
+        ...vault,
+        lastBackupAccountRevision: Math.max(vault.lastBackupAccountRevision ?? 0, message.accountRevision),
+        settings: { ...vault.settings, lastBackupAt: Math.max(vault.settings.lastBackupAt ?? 0, message.exportedAt) },
+      });
+      return { success: true };
+    }
+
     case 'GENERATE_TOTP': {
       if (isLocked()) {
         return { error: 'Vault is locked' };
@@ -254,8 +358,13 @@ async function handleMessageInternal(
       if (!account) {
         return { error: 'Account not found' };
       }
-      const code = generateTOTP(account);
-      return { code };
+      const timestamp = Date.now();
+      const waitUntil = message.waitForFresh ? nextFreshCodeAt(account.period, timestamp) : undefined;
+      try {
+        return waitUntil ? { waitUntil } : { code: generateTOTP(account, timestamp) };
+      } catch {
+        return { error: 'Unable to generate a code for this account' };
+      }
     }
 
     case 'MAIL_GET_DOMAINS': {
@@ -431,6 +540,7 @@ async function handleMessageInternal(
       const updatedSettings = { ...vault.settings, ...message.settings };
       await saveVault({ ...vault, settings: updatedSettings });
       // If autoLockMinutes changed, reset the alarm
+      if (message.settings.fieldSuggestions === false) void invalidateFieldPickers();
       if (message.settings.autoLockMinutes !== undefined) {
         resetAutoLockAlarm();
       }
@@ -501,7 +611,7 @@ async function handleMessageInternal(
         return { error: 'Vault is locked' };
       }
       const vault = getVault()!;
-      const mergedAccounts = [...vault.accounts, ...message.accounts];
+      const mergedAccounts = mergeAccounts(vault.accounts, message.accounts);
       await saveVault({ ...vault, accounts: mergedAccounts });
       return { success: true };
     }
@@ -511,9 +621,18 @@ async function handleMessageInternal(
       const vault = getVault()!;
       const folderIds = new Set(vault.folders.map((folder) => folder.id));
       const mailIds = new Set(vault.mailAccounts.map((account) => account.id));
+      const savedViews = [...(vault.savedViews ?? [])];
+      for (const candidate of message.savedViews ?? []) {
+        const view = parseSavedView(candidate);
+        if (view && !savedViews.some((item) => item.id === view.id || item.name.toLowerCase() === view.name.toLowerCase())) {
+          savedViews.push(view);
+        }
+      }
       await saveVault({
         ...vault,
+        accounts: mergeAccounts(vault.accounts, message.accounts ?? []),
         folders: [...vault.folders, ...message.folders.filter((folder) => !folderIds.has(folder.id))],
+        savedViews,
         mailAccounts: [
           ...vault.mailAccounts,
           ...message.mailAccounts.filter((account) => !mailIds.has(account.id)),
@@ -521,6 +640,7 @@ async function handleMessageInternal(
         settings: {
           ...vault.settings,
           ...(message.settings ?? {}),
+          lastBackupAt: vault.settings.lastBackupAt,
           biometricUnlock: false,
         },
       });

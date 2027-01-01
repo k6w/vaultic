@@ -11,10 +11,13 @@ import {
 } from '@shared/constants';
 import type { VaultData } from '@shared/types';
 import browser from 'webextension-polyfill';
+import { invalidateFieldPickers } from './page-integration';
 
 // Module-level state
 let currentPassword: string | null = null;
 let vaultData: VaultData | null = null;
+let vaultEpoch = 0;
+const lockListeners = new Set<() => void>();
 let failedAttempts = 0;
 let cooldownUntil = 0;
 let saveQueue: Promise<void> = Promise.resolve();
@@ -63,6 +66,7 @@ export async function unlock(
     const data = migrateVault(JSON.parse(decrypted) as VaultData);
 
     // Success: cache password and data
+    vaultEpoch++;
     currentPassword = password;
     vaultData = data;
     failedAttempts = 0;
@@ -84,8 +88,11 @@ export async function unlock(
 }
 
 export function lock(): void {
+  vaultEpoch++;
   currentPassword = null;
   vaultData = null;
+  for (const listener of lockListeners) listener();
+  void invalidateFieldPickers();
   chrome.alarms.clear('autoLock');
   chrome.action.setBadgeText({ text: '' });
 }
@@ -94,19 +101,38 @@ export function isLocked(): boolean {
   return currentPassword === null;
 }
 
+export function onVaultLock(listener: () => void): void {
+  lockListeners.add(listener);
+}
+
+export function getVaultEpoch(): number {
+  return vaultEpoch;
+}
+
 export function getVault(): VaultData | null {
   return vaultData;
 }
 
-export async function saveVault(data: VaultData): Promise<void> {
+export async function saveVault(data: VaultData | ((current: VaultData) => VaultData)): Promise<void> {
   if (!currentPassword) {
     throw new Error('Vault is locked');
   }
   const password = currentPassword;
-  saveQueue = saveQueue.then(async () => {
-    vaultData = data;
-    const encrypted = await encrypt(JSON.stringify(data), password);
+  const epoch = vaultEpoch;
+  saveQueue = saveQueue.catch(() => {}).then(async () => {
+    if (!vaultData || vaultEpoch !== epoch || currentPassword !== password) throw new Error('Vault is locked');
+    const dataToSave = typeof data === 'function' ? data(vaultData) : data;
+    if (dataToSave === vaultData && typeof data === 'function') return;
+    const changed = dataToSave.accounts !== vaultData.accounts
+      && JSON.stringify(dataToSave.accounts) !== JSON.stringify(vaultData.accounts);
+    const next = {
+      ...dataToSave,
+      accountRevision: (vaultData.accountRevision ?? 0) + (changed ? 1 : 0),
+    };
+    const encrypted = await encrypt(JSON.stringify(next), password);
+    if (vaultEpoch !== epoch || currentPassword !== password) throw new Error('Vault is locked');
     await writeEncryptedVault(encrypted);
+    if (vaultEpoch === epoch && currentPassword === password) vaultData = next;
   });
   await saveQueue;
 }
@@ -117,6 +143,7 @@ export async function initVault(password: string): Promise<void> {
   await writeEncryptedVault(encrypted);
 
   // Immediately unlock after init
+  vaultEpoch++;
   currentPassword = password;
   vaultData = vault;
   failedAttempts = 0;

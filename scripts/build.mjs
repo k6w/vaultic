@@ -34,4 +34,10 @@ cpSync(manifest, join(output, 'manifest.json'));
 
 const icons = join(root, 'public', 'icons');
 if (existsSync(icons)) cpSync(icons, join(output, 'icons'), { recursive: true });
+const licenseDir = join(output, 'licenses');
+mkdirSync(licenseDir, { recursive: true });
+for (const license of ['inter-OFL.txt', 'geist-mono-OFL.txt']) {
+  cpSync(join(root, 'src', 'styles', 'fonts', license), join(licenseDir, license));
+}
+cpSync(join(root, 'node_modules', '@heroicons', 'react', 'LICENSE'), join(licenseDir, 'heroicons-MIT.txt'));
 console.log(`\nBuilt ${target} extension in dist/${target}`);

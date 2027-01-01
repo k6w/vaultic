@@ -15,7 +15,7 @@ export interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
-/** Pill segmented control for small mutually-exclusive choices. */
+/** Segmented control for small mutually-exclusive choices. */
 export function SegmentedControl<T extends string>({
   value,
   onChange,
@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex items-center gap-0.5 p-0.5 bg-surface-2 border border-border rounded-full',
+        'inline-flex items-center gap-1 border-b border-border',
         className
       )}
     >
@@ -43,13 +43,13 @@ export function SegmentedControl<T extends string>({
             title={opt.label}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'inline-flex items-center justify-center gap-1.5 rounded-full font-medium',
+              'inline-flex items-center justify-center gap-1.5 border-b font-medium',
               'transition-colors duration-150 focus-visible:outline-none',
               'focus-visible:ring-2 focus-visible:ring-accent/50',
               size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3.5 text-xs',
               active
-                ? 'bg-accent text-accent-fg shadow-sm'
-                : 'text-text-secondary hover:text-text'
+                ? 'border-text text-text'
+                : 'border-transparent text-text-muted hover:text-text'
             )}
           >
             {opt.icon}

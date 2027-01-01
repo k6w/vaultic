@@ -1,11 +1,12 @@
 import { encrypt, decrypt } from './crypto';
-import type { TwoFactorAccount, Folder, MailAccount, EncryptedVault, UserSettings } from './types';
+import type { TwoFactorAccount, Folder, MailAccount, EncryptedVault, UserSettings, SavedView } from './types';
 
 export interface BackupPayload {
   accounts: TwoFactorAccount[];
   folders: Folder[];
   mailAccounts?: MailAccount[];
   settings?: UserSettings;
+  savedViews?: SavedView[];
 }
 
 interface EncryptedBackupFile {
@@ -58,5 +59,6 @@ export async function readEncryptedBackup(
     folders: payload.folders ?? [],
     mailAccounts: payload.mailAccounts,
     settings: payload.settings,
+    savedViews: payload.savedViews,
   };
 }

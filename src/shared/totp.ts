@@ -1,7 +1,7 @@
 import * as OTPAuth from 'otpauth';
 import type { TwoFactorAccount } from './types';
 
-export function generateTOTP(account: TwoFactorAccount): string {
+export function generateTOTP(account: TwoFactorAccount, timestamp = Date.now()): string {
   const totp = new OTPAuth.TOTP({
     issuer: account.issuer,
     label: account.label,
@@ -11,7 +11,7 @@ export function generateTOTP(account: TwoFactorAccount): string {
     secret: account.secret,
   });
 
-  return totp.generate();
+  return totp.generate({ timestamp });
 }
 
 export function parseOTPAuthURI(uri: string): Partial<TwoFactorAccount> {

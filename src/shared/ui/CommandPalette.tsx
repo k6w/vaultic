@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, CornerDownLeft } from 'lucide-react';
+import { ArrowTurnDownLeftIcon, MagnifyingGlassIcon } from '@heroicons/react/16/solid';
 import { cn } from './cn';
 
 export interface Command {
@@ -53,12 +53,16 @@ export function CommandPalette({
     setActive(0);
   }, [query]);
 
+  useEffect(() => {
+    listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [active, open]);
+
   if (!open) return null;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActive((a) => Math.min(a + 1, results.length - 1));
+      setActive((a) => Math.min(a + 1, Math.max(0, results.length - 1)));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
@@ -76,16 +80,17 @@ export function CommandPalette({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-[12vh]">
-      <div className="absolute inset-0 bg-overlay backdrop-blur-sm animate-fade-in" onClick={onClose} />
-      <div className="relative w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface-1 shadow-pop animate-pop-in">
+    <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div className="surface-dimmer absolute inset-0 bg-overlay backdrop-blur-xs" onClick={onClose} />
+      <div className="surface-dialog relative w-full max-w-md overflow-hidden rounded-xl border border-border-strong bg-surface-1 animate-pop-in">
         <div className="flex items-center gap-2 border-b border-border px-3.5">
-          <Search size={16} className="text-text-muted" />
+          <MagnifyingGlassIcon width={16} height={16} className="text-text-muted" />
           <input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
+            aria-label={placeholder}
             placeholder={placeholder}
             className="h-12 flex-1 bg-transparent text-sm text-text placeholder:text-text-muted focus:outline-none"
           />
@@ -100,6 +105,7 @@ export function CommandPalette({
             results.map((c, i) => (
               <button
                 key={c.id}
+                data-active={i === active}
                 onMouseMove={() => setActive(i)}
                 onClick={() => {
                   onClose();
@@ -121,7 +127,7 @@ export function CommandPalette({
                     <span className="block truncate text-[11px] text-text-muted">{c.subtitle}</span>
                   )}
                 </span>
-                {i === active && <CornerDownLeft size={13} className="text-text-muted" />}
+                {i === active && <ArrowTurnDownLeftIcon width={13} height={13} className="text-text-muted" />}
               </button>
             ))
           )}

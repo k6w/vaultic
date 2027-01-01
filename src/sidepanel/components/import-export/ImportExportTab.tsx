@@ -1,23 +1,26 @@
+import { downloadEncryptedBackup } from '@shared/backup-download';
+import PageHeading from '../PageHeading';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import {
-  Download,
-  Upload,
-  ShieldCheck,
-  QrCode,
-  FileJson,
-  AlertTriangle,
-  Lock,
-  Link2,
-  Check,
-  Copy,
-  X,
-  CheckCircle2,
-  XCircle,
-} from 'lucide-react';
+  ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  DocumentTextIcon,
+  ExclamationTriangleIcon,
+  LinkIcon,
+  LockClosedIcon,
+  ShieldCheckIcon,
+  Square2StackIcon,
+  XCircleIcon,
+  XMarkIcon,
+} from '@heroicons/react/16/solid';
+import { QrIcon } from '@shared/ui/VaultIcons';
 import { sendMessage } from '@shared/messages';
 import { buildOTPAuthURI, parseOTPAuthURI } from '@shared/totp';
 import {
+  type BackupPayload,
   createEncryptedBackup,
   isEncryptedBackup,
   readEncryptedBackup,
@@ -113,7 +116,7 @@ function CopyButton({ text }: { text: string }) {
       className="rounded-md p-1.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
       title="Copy"
     >
-      {copied ? <Check size={14} className="text-accent" /> : <Copy size={14} />}
+      {copied ? <CheckIcon width={14} height={14} className="text-accent" /> : <Square2StackIcon width={14} height={14} />}
     </button>
   );
 }
@@ -149,8 +152,10 @@ function ImportPreview({
   onImport,
   onCancel,
   importing,
+  encryptedBackup,
 }: {
   candidates: ImportCandidate[];
+  encryptedBackup: boolean;
   onToggle: (index: number) => void;
   onResolutionChange: (index: number, resolution: ConflictResolution) => void;
   onImport: () => void;
@@ -169,8 +174,8 @@ function ImportPreview({
           <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancel
           </Button>
-          <Button size="sm" onClick={onImport} disabled={selectedCount === 0 || importing}>
-            {importing ? 'Importing...' : `Import selected (${selectedCount})`}
+          <Button size="sm" onClick={onImport} disabled={(!encryptedBackup && selectedCount === 0) || importing}>
+            {importing ? 'Importing...' : encryptedBackup ? 'Restore backup' : `Import selected (${selectedCount})`}
           </Button>
         </div>
       </div>
@@ -199,7 +204,7 @@ function ImportPreview({
                   </p>
                   {candidate.hasConflict && (
                     <Badge tone="warning">
-                      <AlertTriangle size={11} /> Conflict
+                      <ExclamationTriangleIcon width={11} height={11} /> Conflict
                     </Badge>
                   )}
                 </div>
@@ -237,7 +242,9 @@ function ImportPreview({
 
 // ── Main Component ─────────────────────────────────────────────────────
 
-export default function ImportExportTab() {
+export default function ImportExportTab({
+  onBackupChanged, backupDue,
+}: { onBackupChanged: () => void; backupDue: boolean }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -263,6 +270,7 @@ export default function ImportExportTab() {
 
   // Encrypted backup import (password prompt)
   const [pendingBackupText, setPendingBackupText] = useState<string | null>(null);
+  const [reviewedBackup, setReviewedBackup] = useState<BackupPayload | null>(null);
   const [importPassword, setImportPassword] = useState('');
   const [importPasswordError, setImportPasswordError] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
@@ -364,22 +372,25 @@ export default function ImportExportTab() {
     }
     setBackupBusy(true);
     try {
-      const response = await sendMessage<{ vault?: VaultData }>({ type: 'EXPORT_VAULT' });
-      const accounts = response.vault?.accounts ?? [];
-      const folders = response.vault?.folders ?? [];
-      const mailAccounts = response.vault?.mailAccounts ?? [];
-      const settings = response.vault?.settings;
-      if (accounts.length === 0 && mailAccounts.length === 0 && folders.length === 0) {
+      const response = await sendMessage<{ vault?: VaultData; error?: string }>({ type: 'EXPORT_VAULT' });
+      if (!response.vault) throw new Error(response.error ?? 'Could not load the vault');
+      const { accounts, folders, mailAccounts, settings, savedViews, accountRevision } = response.vault;
+      if (accounts.length === 0 && mailAccounts.length === 0 && folders.length === 0 && !savedViews?.length) {
         setBackupError('Nothing to back up yet.');
         return;
       }
+      const exportedAt = Date.now();
       const json = await createEncryptedBackup(
-        { accounts, folders, mailAccounts, settings },
+        { accounts, folders, mailAccounts, settings, savedViews },
         backupPassword,
-        Date.now(),
+        exportedAt,
       );
-      downloadFile(json, `vaultic-backup-${todayString()}.vaultic`, 'application/json');
-      await sendMessage({ type: 'UPDATE_SETTINGS', settings: { lastBackupAt: Date.now() } });
+      await downloadEncryptedBackup(json, `vaultic-backup-${todayString()}.vaultic`);
+      const result = await sendMessage<{ success?: boolean; error?: string }>({
+        type: 'MARK_BACKUP_COMPLETE', accountRevision: accountRevision ?? 0, exportedAt,
+      });
+      if (!result.success) throw new Error(result.error ?? 'Backup downloaded, but its reminder could not be updated');
+      onBackupChanged();
       setBackupModalOpen(false);
       setBackupPassword('');
       setBackupConfirm('');
@@ -475,12 +486,22 @@ export default function ImportExportTab() {
         }
       }
 
-      if (toImport.length > 0) {
-        await sendMessage({ type: 'IMPORT_ACCOUNTS', accounts: toImport });
+      if (reviewedBackup || toImport.length > 0) {
+        const result = await sendMessage<{ success?: boolean; error?: string }>(reviewedBackup ? {
+          type: 'IMPORT_BACKUP_DATA',
+          accounts: toImport,
+          folders: reviewedBackup.folders ?? [],
+          mailAccounts: reviewedBackup.mailAccounts ?? [],
+          settings: reviewedBackup.settings,
+          savedViews: reviewedBackup.savedViews,
+        } : { type: 'IMPORT_ACCOUNTS', accounts: toImport });
+        if (!result.success) throw new Error(result.error ?? 'Could not import the backup');
         await loadExistingAccounts();
+        onBackupChanged();
       }
 
-      setSuccessMessage(`Imported ${toImport.length} accounts`);
+      setSuccessMessage(reviewedBackup ? 'Backup restored' : `Imported ${toImport.length} accounts`);
+      setReviewedBackup(null);
       setCandidates(null);
       setJsonText('');
       setUriText('');
@@ -495,6 +516,7 @@ export default function ImportExportTab() {
   // ── JSON import ────────────────────────────────────────────────────
 
   const processJsonImport = (raw: string) => {
+    setReviewedBackup(null);
     setError(null);
     setSuccessMessage(null);
 
@@ -592,13 +614,7 @@ export default function ImportExportTab() {
     setImportPasswordError(null);
     try {
       const payload = await readEncryptedBackup(pendingBackupText, importPassword);
-      await sendMessage({
-        type: 'IMPORT_BACKUP_DATA',
-        folders: payload.folders ?? [],
-        mailAccounts: payload.mailAccounts ?? [],
-        settings: payload.settings,
-      });
-      await loadExistingAccounts();
+      setReviewedBackup(payload);
       setCandidates(buildCandidates(payload.accounts ?? []));
       setPendingBackupText(null);
       setImportPassword('');
@@ -612,6 +628,7 @@ export default function ImportExportTab() {
   // ── URI import ─────────────────────────────────────────────────────
 
   const handleUriImport = () => {
+    setReviewedBackup(null);
     setError(null);
     setSuccessMessage(null);
 
@@ -663,6 +680,7 @@ export default function ImportExportTab() {
   // ── Google Authenticator import / export ───────────────────────────
 
   const handleGauthImport = () => {
+    setReviewedBackup(null);
     setError(null);
     setSuccessMessage(null);
 
@@ -736,10 +754,7 @@ export default function ImportExportTab() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Header */}
-      <div className="px-4 pt-4 pb-2">
-        <h1 className="font-display text-base font-semibold text-text">Import &amp; export</h1>
-      </div>
+      <PageHeading title="Import & export" description={backupDue ? "Your account changes need an encrypted backup." : undefined} />
 
       {/* Status messages */}
       {(successMessage || error) && (
@@ -747,22 +762,22 @@ export default function ImportExportTab() {
           {successMessage && (
             <div className="flex items-center justify-between gap-2 rounded-md border border-accent/30 bg-accent-soft px-3 py-2.5">
               <div className="flex items-center gap-2 text-accent">
-                <CheckCircle2 size={16} className="flex-shrink-0" />
+                <CheckCircleIcon width={16} height={16} className="flex-shrink-0" />
                 <span className="text-sm">{successMessage}</span>
               </div>
               <button onClick={clearMessages} className="text-accent hover:opacity-80">
-                <X size={14} />
+                <XMarkIcon width={14} height={14} />
               </button>
             </div>
           )}
           {error && (
             <div className="flex items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5">
               <div className="flex items-center gap-2 text-danger">
-                <AlertTriangle size={16} className="flex-shrink-0" />
+                <ExclamationTriangleIcon width={16} height={16} className="flex-shrink-0" />
                 <span className="text-sm">{error}</span>
               </div>
               <button onClick={clearMessages} className="text-danger hover:opacity-80">
-                <X size={14} />
+                <XMarkIcon width={14} height={14} />
               </button>
             </div>
           )}
@@ -770,18 +785,23 @@ export default function ImportExportTab() {
       )}
 
       {/* Scrollable content */}
-      <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-6">
+      <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-6 sm:px-7">
         {/* Import preview (shown when candidates are loaded) */}
         {candidates && (
           <Card>
             <h3 className="mb-3 font-display text-sm font-semibold text-text">Review import</h3>
+            {reviewedBackup && (
+              <p className="mb-3 text-xs text-text-muted">Restoring also imports inboxes, folders, saved views, and backup settings.</p>
+            )}
             <ImportPreview
               candidates={candidates}
+              encryptedBackup={!!reviewedBackup}
               onToggle={handleToggleCandidate}
               onResolutionChange={handleResolutionChange}
               onImport={executeImport}
               onCancel={() => {
                 setCandidates(null);
+                setReviewedBackup(null);
                 clearMessages();
               }}
               importing={importing}
@@ -791,7 +811,7 @@ export default function ImportExportTab() {
 
         {/* ── Encrypted backup (recommended) ─────────────────────────── */}
         <Section
-          icon={<ShieldCheck size={16} />}
+          icon={<ShieldCheckIcon width={16} height={16} />}
           title="Encrypted backup"
           description="Password-protected and safe to store anywhere. Recommended."
         >
@@ -817,7 +837,7 @@ export default function ImportExportTab() {
                 setBackupModalOpen(true);
               }}
             >
-              <Lock size={14} /> Export encrypted
+              <LockClosedIcon width={14} height={14} /> Export encrypted
             </Button>
           </Card>
 
@@ -841,7 +861,7 @@ export default function ImportExportTab() {
               onClick={() => backupFileInputRef.current?.click()}
               className="flex w-full items-center justify-center gap-2 rounded-md border-2 border-dashed border-border p-3 text-text-secondary transition-colors hover:border-border-strong hover:text-text"
             >
-              <Upload size={16} />
+              <ArrowUpTrayIcon width={16} height={16} />
               <span className="text-sm">Choose backup file</span>
             </button>
           </Card>
@@ -849,7 +869,7 @@ export default function ImportExportTab() {
 
         {/* ── Google Authenticator ───────────────────────────────────── */}
         <Section
-          icon={<QrCode size={16} />}
+          icon={<QrIcon width={16} height={16} />}
           title="Google Authenticator"
           description="Move accounts to or from the Google Authenticator app."
         >
@@ -869,7 +889,7 @@ export default function ImportExportTab() {
               className="font-mono text-xs"
             />
             <Button size="sm" onClick={handleGauthImport} disabled={!gauthText.trim()}>
-              <Link2 size={14} /> Parse accounts
+              <LinkIcon width={14} height={14} /> Parse accounts
             </Button>
           </Card>
 
@@ -882,18 +902,18 @@ export default function ImportExportTab() {
               </p>
             </div>
             <Button size="sm" variant="secondary" onClick={handleGauthExport}>
-              <QrCode size={14} /> Show migration QR
+              <QrIcon width={14} height={14} /> Show migration QR
             </Button>
           </Card>
         </Section>
 
         {/* ── Plain text ─────────────────────────────────────────────── */}
         <Section
-          icon={<FileJson size={16} />}
+          icon={<DocumentTextIcon width={16} height={16} />}
           title="Plain text"
           description={
             <span className="flex items-center gap-1.5 text-warning">
-              <AlertTriangle size={13} className="flex-shrink-0" />
+              <ExclamationTriangleIcon width={13} height={13} className="flex-shrink-0" />
               Plain text — anyone with the file can read your secrets.
             </span>
           }
@@ -908,7 +928,7 @@ export default function ImportExportTab() {
                 </p>
               </div>
               <Button size="sm" variant="secondary" onClick={handleJsonExport}>
-                <Download size={14} /> Export
+                <ArrowDownTrayIcon width={14} height={14} /> Export
               </Button>
             </div>
           </Card>
@@ -923,7 +943,7 @@ export default function ImportExportTab() {
                 </p>
               </div>
               <Button size="sm" variant="secondary" onClick={handleUriExport}>
-                <Download size={14} /> Export
+                <ArrowDownTrayIcon width={14} height={14} /> Export
               </Button>
             </div>
 
@@ -934,11 +954,11 @@ export default function ImportExportTab() {
                   <Button size="sm" variant="ghost" onClick={handleCopyAllUris}>
                     {allUrisCopied ? (
                       <>
-                        <Check size={13} className="text-accent" /> Copied
+                        <CheckIcon width={13} height={13} className="text-accent" /> Copied
                       </>
                     ) : (
                       <>
-                        <Copy size={13} /> Copy all
+                        <Square2StackIcon width={13} height={13} /> Copy all
                       </>
                     )}
                   </Button>
@@ -984,7 +1004,7 @@ export default function ImportExportTab() {
               onClick={() => fileInputRef.current?.click()}
               className="flex w-full items-center justify-center gap-2 rounded-md border-2 border-dashed border-border p-3 text-text-secondary transition-colors hover:border-border-strong hover:text-text"
             >
-              <FileJson size={16} />
+              <DocumentTextIcon width={16} height={16} />
               <span className="text-sm">Choose .json file</span>
             </button>
 
@@ -1027,9 +1047,9 @@ export default function ImportExportTab() {
                 {uriLineStatus.map((status, i) => (
                   <div key={i} className="flex items-center gap-2">
                     {status.valid ? (
-                      <CheckCircle2 size={12} className="flex-shrink-0 text-accent" />
+                      <CheckCircleIcon width={12} height={12} className="flex-shrink-0 text-accent" />
                     ) : (
-                      <XCircle size={12} className="flex-shrink-0 text-danger" />
+                      <XCircleIcon width={12} height={12} className="flex-shrink-0 text-danger" />
                     )}
                     <span
                       className={cn(
@@ -1085,7 +1105,7 @@ export default function ImportExportTab() {
             className="space-y-3"
           >
             <div className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-warning">
-              <AlertTriangle size={15} className="mt-0.5 flex-shrink-0" />
+              <ExclamationTriangleIcon width={15} height={15} className="mt-0.5 flex-shrink-0" />
               <p className="text-xs">
                 This password can&rsquo;t be recovered. If you lose it, the backup can&rsquo;t be
                 opened.
@@ -1097,7 +1117,7 @@ export default function ImportExportTab() {
                 value={backupPassword}
                 onChange={(e) => setBackupPassword(e.target.value)}
                 placeholder="At least 8 characters"
-                autoFocus
+                data-dialog-autofocus
               />
             </Field>
             <Field label="Confirm password" error={backupError ?? undefined}>
@@ -1158,7 +1178,7 @@ export default function ImportExportTab() {
                 onChange={(e) => setImportPassword(e.target.value)}
                 placeholder="Enter backup password"
                 invalid={!!importPasswordError}
-                autoFocus
+                data-dialog-autofocus
               />
             </Field>
           </form>
@@ -1185,7 +1205,7 @@ export default function ImportExportTab() {
               )}
             </div>
             <div className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-warning">
-              <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
+              <ExclamationTriangleIcon width={14} height={14} className="mt-0.5 flex-shrink-0" />
               <p className="text-xs">
                 This QR contains your secrets in plain form. Only scan it where no one can see your
                 screen.

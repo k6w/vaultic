@@ -1,6 +1,8 @@
 import { MAIL_API_BASE } from './constants';
 import type { MailDomain, MailMessage, MailMessageDetail } from './types';
 
+export class MailAuthenticationError extends Error {}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -16,7 +18,7 @@ async function request<T>(
 
   if (!response.ok) {
     if (response.status === 401) {
-      throw new Error('Authentication failed. Please re-authenticate.');
+      throw new MailAuthenticationError('Authentication failed. Please re-authenticate.');
     }
     if (response.status === 429) {
       throw new Error('Rate limited. Please try again later.');
@@ -119,10 +121,12 @@ export class MailTmClient {
   static async getToken(
     address: string,
     password: string,
+    signal?: AbortSignal,
   ): Promise<string> {
     const data = await request<TokenResponse>('/token', {
       method: 'POST',
       body: JSON.stringify({ address, password }),
+      signal,
     });
     return data.token;
   }
@@ -130,10 +134,11 @@ export class MailTmClient {
   static async getMessages(
     token: string,
     page: number = 1,
+    signal?: AbortSignal,
   ): Promise<{ messages: MailMessage[]; total: number }> {
     const data = await request<HydraCollection<MailMessage>>(
       `/messages?page=${page}`,
-      { headers: authHeaders(token) },
+      { headers: authHeaders(token), signal },
     );
     return {
       messages: data['hydra:member'],
@@ -144,9 +149,11 @@ export class MailTmClient {
   static async getMessage(
     token: string,
     messageId: string,
+    signal?: AbortSignal,
   ): Promise<MailMessageDetail> {
     return request<MailMessageDetail>(`/messages/${messageId}`, {
       headers: authHeaders(token),
+      signal,
     });
   }
 

@@ -1,12 +1,22 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { PanelRight, ShieldCheck, Command as CommandIcon, Copy, Wand2, Lock } from 'lucide-react';
+import {
+  ArrowRightEndOnRectangleIcon,
+  ArrowUpRightIcon,
+  CommandLineIcon,
+  LockClosedIcon,
+  LinkIcon,
+  ShieldCheckIcon,
+  Square2StackIcon,
+  ViewColumnsIcon,
+} from '@heroicons/react/16/solid';
 import { useVault } from '@hooks/useVault';
 import { useTotp } from '@hooks/useTotp';
 import { useTheme } from '@hooks/useTheme';
 import { sendMessage } from '@shared/messages';
 import { sortAccounts, matchesQuery, matchesOrigin } from '@shared/accounts';
 import { requestAutofill } from '@shared/autofill-client';
-import { copyWithClear } from '@shared/clipboard';
+import { useSmartCopy } from '@hooks/useSmartCopy';
+import { activeHttpsOrigin } from '@shared/active-site';
 import type { TwoFactorAccount } from '@shared/types';
 import {
   Logo,
@@ -23,24 +33,20 @@ import SearchBar from './SearchBar';
 import TOTPCard from './TOTPCard';
 
 export default function TOTPList() {
-  const { vault, loading } = useVault();
+  const { vault, loading, refetch } = useVault();
   const accounts = vault?.accounts ?? [];
   const codes = useTotp(accounts);
-  const { setTheme, theme } = useTheme();
+  const { toggleTheme } = useTheme();
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useCommandPaletteHotkey();
   const [activeOrigin, setActiveOrigin] = useState<string | null>(null);
   const clearSeconds = vault?.settings?.clipboardClearSeconds ?? 0;
 
+  const smartCopy = useSmartCopy(clearSeconds);
+
   useEffect(() => {
-    chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-      try {
-        setActiveOrigin(tab?.url ? new URL(tab.url).origin.toLowerCase() : null);
-      } catch {
-        setActiveOrigin(null);
-      }
-    }).catch(() => setActiveOrigin(null));
+    void activeHttpsOrigin().then(setActiveOrigin);
   }, []);
 
   const visible = useMemo(() => {
@@ -76,6 +82,8 @@ export default function TOTPList() {
     window.close();
   };
 
+  const lockVault = () => void sendMessage({ type: 'LOCK' }).then(() => window.close());
+
   const commands = useMemo<Command[]>(() => {
     const accountCmds: Command[] = sortAccounts(accounts).flatMap((a) => {
       const code = codes.get(a.id) ?? '';
@@ -84,44 +92,60 @@ export default function TOTPList() {
           id: `copy-${a.id}`,
           title: `Copy ${a.issuer}`,
           subtitle: a.label || undefined,
-          icon: <Copy size={16} />,
+          icon: <Square2StackIcon width={16} height={16} />,
           keywords: `${a.label ?? ''} ${(a.tags ?? []).join(' ')}`,
-          run: () => {
-            void copyWithClear(code, clearSeconds);
-            flash(`Copied ${a.issuer}`);
-          },
+          run: () => smartCopy.copy(a),
         },
         {
           id: `fill-${a.id}`,
           title: `Fill ${a.issuer} on page`,
-          icon: <Wand2 size={16} />,
+          icon: <ArrowRightEndOnRectangleIcon width={16} height={16} />,
           keywords: 'autofill',
           run: () => handleFill(a, code),
         },
+        ...(activeOrigin ? [{
+          id: `site-${a.id}`,
+          title: `${matchesOrigin(a, activeOrigin) ? 'Unlink' : 'Link'} ${a.issuer}`,
+          subtitle: activeOrigin,
+          icon: <LinkIcon width={16} height={16} />,
+          run: async () => {
+            try {
+              const result = await sendMessage<{ success?: boolean; error?: string }>({
+                type: 'SET_ACCOUNT_SITE',
+                accountId: a.id,
+                origin: activeOrigin,
+                linked: !matchesOrigin(a, activeOrigin),
+              });
+              if (!result.success) throw new Error(result.error ?? 'Could not update the site');
+              refetch();
+              flash(matchesOrigin(a, activeOrigin) ? 'Site unlinked' : 'Site linked');
+            } catch (reason) {
+              flash(reason instanceof Error ? reason.message : 'Could not update the site');
+            }
+          },
+        }] : []),
       ];
     });
     const actions: Command[] = [
-      { id: 'act-manager', title: 'Open manager', icon: <PanelRight size={16} />, run: openManager },
+      { id: 'act-manager', title: 'Open manager', icon: <ViewColumnsIcon width={16} height={16} />, run: openManager },
       {
         id: 'act-theme',
-        title: 'Cycle theme (system / light / dark)',
-        icon: <CommandIcon size={16} />,
+        title: 'Toggle light / dark mode',
+        icon: <CommandLineIcon width={16} height={16} />,
         keywords: 'dark light appearance',
-        run: () => setTheme(theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system'),
+        run: toggleTheme,
       },
       {
         id: 'act-lock',
         title: 'Lock vault',
-        icon: <Lock size={16} />,
-        run: () => {
-          void sendMessage({ type: 'LOCK' }).then(() => window.close());
-        },
+        icon: <LockClosedIcon width={16} height={16} />,
+        run: lockVault,
       },
     ];
     return [...accountCmds, ...actions];
-  }, [accounts, codes, clearSeconds, flash, handleFill, setTheme, theme]);
+  }, [accounts, codes, activeOrigin, flash, handleFill, toggleTheme, smartCopy.copy, refetch]);
 
-  if (loading) {
+  if (loading && !vault) {
     return (
       <div className="flex items-center justify-center h-full">
         <Spinner size={22} />
@@ -130,56 +154,43 @@ export default function TOTPList() {
   }
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <header className="flex items-center gap-2 px-4 h-14 border-b border-border">
-        <Logo size={19} />
-        <div className="flex-1" />
-        <IconButton label="Command palette (⌘K)" size="sm" onClick={() => setPaletteOpen(true)}>
-          <CommandIcon size={16} />
-        </IconButton>
-        <ThemeToggle size="sm" />
-        <IconButton label="Open manager" size="sm" onClick={openManager}>
-          <PanelRight size={17} />
-        </IconButton>
+    <main className="relative flex h-full flex-col">
+      <header className="surface-plate flex h-15 shrink-0 items-center justify-between border-b border-border bg-surface-1 px-5">
+        <Logo size={23} />
+        <ThemeToggle />
       </header>
 
-      {/* Search */}
-      <div className="px-4 pt-3 pb-2">
-        <SearchBar value={search} onChange={setSearch} autoFocus />
-        {!search && activeOrigin && accounts.some((account) => matchesOrigin(account, activeOrigin)) && (
-          <p className="mt-2 text-[11px] text-text-muted">Suggested for this site</p>
-        )}
+      <div className="section-enter shrink-0 px-5 pt-5 pb-3">
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h1 className="text-[29px] leading-tight font-medium tracking-[-0.055em]">Authenticator</h1>
+          <span className="font-mono text-xs text-text-muted">
+            {search ? `${visible.length}/${accounts.length}` : accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
+          </span>
+        </div>
+        <SearchBar
+          value={search}
+          onChange={(value) => { smartCopy.cancel(); setSearch(value); }}
+          onCopyFirst={visible[0] ? () => void smartCopy.copy(visible[0]) : undefined}
+          onCancelCopy={smartCopy.state?.kind === 'waiting' ? smartCopy.cancel : undefined}
+        />
+        {smartCopy.state?.kind === 'error' && <p role="alert" className="pt-2 text-xs text-danger">{smartCopy.state.message}</p>}
       </div>
 
-      {/* List */}
-      <div className="flex-1 overflow-y-auto px-2 pb-2">
+      <div className="section-enter min-h-0 flex-1 overflow-y-auto px-5 pb-3">
         {visible.length === 0 ? (
           <EmptyState
             className="h-full"
-            icon={<ShieldCheck size={26} />}
+            icon={<ShieldCheckIcon width={26} height={26} />}
             title={search ? 'No matches' : 'No accounts yet'}
-            description={
-              search
-                ? 'Try a different name or tag.'
-                : 'Open the manager to add your first 2FA account, or scan a QR code on any page.'
-            }
-            action={
-              !search && (
-                <Button size="sm" onClick={openManager}>
-                  Open manager
-                </Button>
-              )
-            }
           />
         ) : (
-          <div className="space-y-0.5">
+          <div className="account-ledger border-t border-border">
             {visible.map((account) => (
               <TOTPCard
                 key={account.id}
                 account={account}
                 code={codes.get(account.id) ?? '------'}
-                clearSeconds={vault?.settings?.clipboardClearSeconds ?? 0}
+                smartCopy={smartCopy}
                 onFill={handleFill}
               />
             ))}
@@ -187,24 +198,30 @@ export default function TOTPList() {
         )}
       </div>
 
-      {/* Footer */}
-      <footer className="px-4 py-2.5 border-t border-border">
-        <button
-          onClick={openManager}
-          className="w-full text-sm text-accent hover:brightness-110 font-medium py-1.5 rounded-md hover:bg-accent-soft transition-colors duration-150"
-        >
-          Open manager
-        </button>
+      <footer className="flex shrink-0 items-center gap-2 border-t border-border bg-surface-1 px-5 py-2.5">
+        <Button variant="secondary" className="min-w-0 flex-1 justify-start" onClick={openManager}>
+          <ViewColumnsIcon width={18} height={18} />
+          <span className="truncate">Open manager</span>
+          <ArrowUpRightIcon width={14} height={14} className="ml-auto shrink-0 text-text-muted" />
+        </Button>
+        <div className="icon-bar shrink-0">
+          <IconButton label="Command palette (Ctrl/Command K)" size="sm" onClick={() => setPaletteOpen(true)}>
+            <CommandLineIcon width={19} height={19} />
+          </IconButton>
+          <IconButton label="Lock vault" size="sm" onClick={lockVault}>
+            <LockClosedIcon width={19} height={19} />
+          </IconButton>
+        </div>
       </footer>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
 
       {/* Toast */}
       {toast && (
-        <div className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 rounded-full bg-surface-2 border border-border px-3.5 py-1.5 text-xs text-text shadow-pop animate-fade-in">
+        <div role="status" className="pointer-events-none absolute bottom-19 left-1/2 -translate-x-1/2 rounded-md bg-surface-2 border border-border px-3.5 py-1.5 text-xs text-text shadow-pop animate-fade-in">
           {toast}
         </div>
       )}
-    </div>
+    </main>
   );
 }

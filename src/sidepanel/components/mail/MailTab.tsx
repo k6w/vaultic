@@ -1,23 +1,25 @@
 import { useState, useCallback } from 'react';
-import { Mail, Plus } from 'lucide-react';
-import { useVault } from '@hooks/useVault';
+import { EnvelopeIcon, PlusIcon } from '@heroicons/react/16/solid';
+import type { MailAccount, VaultData } from '@shared/types';
 import { useMail } from '@hooks/useMail';
 import { Button, EmptyState } from '@shared/ui';
 import MailAccountList from './MailAccountList';
 import Inbox from './Inbox';
 import MessageViewer from './MessageViewer';
+import PageHeading from '../PageHeading';
 import CreateMailAccount from './CreateMailAccount';
+import InboxSitesDialog from './InboxSitesDialog';
 
 type MailView = 'accounts' | 'inbox' | 'message';
 
-export default function MailTab() {
-  const { vault, refetch } = useVault();
+export default function MailTab({ vault, refetch }: { vault: VaultData | null; refetch: () => void }) {
   const { deleteAccount } = useMail();
   const mailAccounts = vault?.mailAccounts ?? [];
 
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [sitesAccount, setSitesAccount] = useState<MailAccount | null>(null);
 
   const selectedAccount = mailAccounts.find((a) => a.id === selectedAccountId) ?? null;
 
@@ -59,55 +61,36 @@ export default function MailTab() {
     refetch();
   }, [refetch]);
 
-  // Empty state: no mail accounts
-  if (mailAccounts.length === 0) {
-    return (
-      <div className="flex flex-col h-full">
-        <EmptyState
-          className="h-full"
-          icon={<Mail size={26} />}
-          title="Temporary Email"
-          description="Create a disposable inbox to sign up anywhere without exposing your real address."
-          action={
-            <Button size="sm" onClick={() => setShowCreateModal(true)}>
-              <Plus size={16} />
-              Create Email
-            </Button>
-          }
-        />
-        <p className="pb-3 text-center text-[10px] text-text-muted">Inbox service provided by <a className="underline" href="https://mail.tm" target="_blank" rel="noreferrer">mail.tm</a></p>
-
-        {showCreateModal && (
-          <CreateMailAccount
-            onClose={() => setShowCreateModal(false)}
-            onCreated={handleAccountCreated}
-          />
-        )}
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col h-full">
       {/* Account List View */}
       {view === 'accounts' && (
         <>
-          {/* Header */}
-          <header className="flex items-center justify-between px-4 h-14 border-b border-border">
-            <h1 className="font-display text-base font-semibold text-text">Mail Accounts</h1>
-            <Button size="sm" variant="soft" onClick={() => setShowCreateModal(true)}>
-              <Plus size={15} />
-              New
-            </Button>
-          </header>
-
-          {/* Accounts */}
-          <MailAccountList
-            accounts={mailAccounts}
-            selectedId={selectedAccountId}
-            onSelect={handleSelectAccount}
-            onDelete={handleDeleteAccount}
+          <PageHeading
+            title="Temporary email"
+            description={`${mailAccounts.length} ${mailAccounts.length === 1 ? 'inbox' : 'inboxes'}`}
+            action={
+              <Button size="sm" onClick={() => setShowCreateModal(true)}>
+                <PlusIcon width={15} height={15} /> New inbox
+              </Button>
+            }
           />
+
+          {mailAccounts.length ? (
+            <MailAccountList
+              accounts={mailAccounts}
+              selectedId={selectedAccountId}
+              onSelect={handleSelectAccount}
+              onDelete={handleDeleteAccount}
+            onSites={setSitesAccount}
+            />
+          ) : (
+            <EmptyState
+              className="min-h-0 flex-1"
+              icon={<EnvelopeIcon width={24} height={24} />}
+              title="No inboxes yet"
+            />
+          )}
           <p className="pb-3 text-center text-[10px] text-text-muted">Inbox service provided by <a className="underline" href="https://mail.tm" target="_blank" rel="noreferrer">mail.tm</a></p>
         </>
       )}
@@ -117,7 +100,9 @@ export default function MailTab() {
         <Inbox
           accountId={selectedAccountId!}
           account={selectedAccount}
+          clearSeconds={vault?.settings.clipboardClearSeconds ?? 0}
           onSelectMessage={handleSelectMessage}
+          onSites={() => setSitesAccount(selectedAccount)}
           onBack={handleBackToAccounts}
         />
       )}
@@ -130,6 +115,8 @@ export default function MailTab() {
           onBack={handleBackToInbox}
         />
       )}
+
+      {sitesAccount && <InboxSitesDialog account={sitesAccount} onChanged={refetch} onClose={() => setSitesAccount(null)} />}
 
       {/* Create Account Modal */}
       {showCreateModal && (

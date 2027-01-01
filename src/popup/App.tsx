@@ -35,7 +35,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="w-[400px] h-[550px] bg-bg text-text overflow-hidden">
+    <div className="w-[400px] max-w-full h-[560px] bg-bg text-text overflow-hidden">
       {state === 'loading' && (
         <div className="flex items-center justify-center h-full">
           <Spinner size={24} />

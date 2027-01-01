@@ -1,6 +1,8 @@
 import browser from 'webextension-polyfill';
 import { scanPageForQRAsync, scanSingleImageUrl } from './qr-scanner';
 import { showToast, showNoQRToast } from './toast';
+import { startFieldSuggestions } from './field-picker';
+import { emitValueEvents, setNativeValue } from './otp-fields';
 import type { TwoFactorAccount } from '../shared/types';
 
 /**
@@ -29,17 +31,6 @@ function enrichAccount(account: Partial<TwoFactorAccount>): Partial<TwoFactorAcc
     icon: getPageFavicon(),
   };
 }
-
-// Listen for messages from background (manual scan / image scan / autofill)
-browser.runtime.onMessage.addListener((message: any) => {
-  if (message.type === 'SCAN_PAGE_QR') {
-    handleManualScan();
-  } else if (message.type === 'SCAN_IMAGE_QR' && message.srcUrl) {
-    handleSingleImageScan(message.srcUrl);
-  } else if (message.type === 'FILL_CODE' && typeof message.code === 'string') {
-    return Promise.resolve(fillOtpCode(message.code));
-  }
-});
 
 const OTP_HINT = /(otp|totp|2fa|mfa|one.?time|auth.?code|verif|token|passcode|security.?code|\bcode\b|\bpin\b)/i;
 
@@ -75,13 +66,6 @@ function findOtpInputs(): HTMLInputElement[] {
   return [];
 }
 
-function setNativeValue(el: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-  setter ? setter.call(el, value) : (el.value = value);
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
 function fillOtpCode(code: string): { ok: boolean; error?: string } {
   const inputs = findOtpInputs();
   if (inputs.length === 0) return { ok: false, error: 'No code field found on this page' };
@@ -91,12 +75,14 @@ function fillOtpCode(code: string): { ok: boolean; error?: string } {
     inputs.forEach((el, i) => {
       el.focus();
       setNativeValue(el, code[i]);
+      emitValueEvents(el);
     });
     inputs[inputs.length - 1].focus();
   } else {
     const el = inputs[0];
     el.focus();
     setNativeValue(el, code);
+    emitValueEvents(el);
   }
   return { ok: true };
 }
@@ -215,6 +201,21 @@ function observeNewImages() {
   observer.observe(document.body, { childList: true, subtree: true });
 }
 
-// Initialize
-autoDetect();
-observeNewImages();
+// Dynamic registration and the manual toolbar action can inject the same file.
+const world = globalThis as typeof globalThis & { vaulticContentStarted?: boolean };
+if (!world.vaulticContentStarted) {
+  world.vaulticContentStarted = true;
+  // Listen for messages from background (manual scan / image scan / autofill)
+  browser.runtime.onMessage.addListener((message: any) => {
+    if (message.type === 'SCAN_PAGE_QR') {
+      handleManualScan();
+    } else if (message.type === 'SCAN_IMAGE_QR' && message.srcUrl) {
+      handleSingleImageScan(message.srcUrl);
+    } else if (message.type === 'FILL_CODE' && typeof message.code === 'string') {
+      return Promise.resolve(fillOtpCode(message.code));
+    }
+  });
+  if (window === window.top) startFieldSuggestions();
+  autoDetect();
+  observeNewImages();
+}

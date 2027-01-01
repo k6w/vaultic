@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ChevronRight, AlertCircle } from 'lucide-react';
+import { ChevronRightIcon, InformationCircleIcon } from '@heroicons/react/16/solid';
 import { v4 as uuidv4 } from 'uuid';
 import { sendMessage } from '@shared/messages';
 import { parseOTPAuthURI } from '@shared/totp';
@@ -147,7 +147,7 @@ export default function AccountForm({ account, folders, onSave, onClose }: Accou
             value={secret}
             onChange={(e) => setSecret(e.target.value)}
             placeholder="e.g. I65VU7K5ZQL7WB4E"
-            autoFocus={!isEditing}
+            data-dialog-autofocus={!isEditing || undefined}
             className="font-mono tracking-wider"
           />
         </Field>
@@ -203,7 +203,7 @@ export default function AccountForm({ account, folders, onSave, onClose }: Accou
             onClick={() => setShowAdvanced(!showAdvanced)}
             className="flex items-center gap-1 text-xs text-text-secondary hover:text-text transition-colors"
           >
-            <ChevronRight size={13} className={cn('transition-transform', showAdvanced && 'rotate-90')} />
+            <ChevronRightIcon width={13} height={13} className={cn('transition-transform', showAdvanced && 'rotate-90')} />
             Advanced
             {advancedModified && <span className="text-accent">· modified</span>}
           </button>
@@ -263,7 +263,7 @@ export default function AccountForm({ account, folders, onSave, onClose }: Accou
 
         {error && (
           <div className="flex items-start gap-2 rounded-md bg-danger-soft px-3 py-2 text-danger">
-            <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
+            <InformationCircleIcon width={14} height={14} className="mt-0.5 flex-shrink-0" />
             <p className="text-xs">{error}</p>
           </div>
         )}

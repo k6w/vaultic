@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Check, Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { ArrowPathIcon, CheckIcon, EyeIcon, EyeSlashIcon, Square2StackIcon } from '@heroicons/react/16/solid';
 import { useMail } from '@hooks/useMail';
 import type { MailDomain } from '@shared/types';
 import {
@@ -104,7 +104,7 @@ export default function CreateMailAccount({ onClose, onCreated }: CreateMailAcco
       {success ? (
         <div className="space-y-3">
           <div className="flex items-center justify-center w-12 h-12 mx-auto rounded-full bg-accent-soft">
-            <Check size={22} className="text-accent" />
+            <CheckIcon width={22} height={22} className="text-accent" />
           </div>
           <p className="text-center text-sm text-text-secondary">Your disposable inbox is ready.</p>
 
@@ -113,7 +113,7 @@ export default function CreateMailAccount({ onClose, onCreated }: CreateMailAcco
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm text-text font-mono truncate">{success.address}</p>
               <IconButton label="Copy email" size="sm" onClick={() => handleCopyAddress(success.address)}>
-                <Copy size={14} />
+                <Square2StackIcon width={14} height={14} />
               </IconButton>
             </div>
           </div>
@@ -123,7 +123,7 @@ export default function CreateMailAccount({ onClose, onCreated }: CreateMailAcco
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm text-text font-mono truncate">{success.password}</p>
               <IconButton label="Copy password" size="sm" onClick={() => handleCopyPassword(success.password)}>
-                {copiedPassword ? <Check size={14} className="text-accent" /> : <Copy size={14} />}
+                {copiedPassword ? <CheckIcon width={14} height={14} className="text-accent" /> : <Square2StackIcon width={14} height={14} />}
               </IconButton>
             </div>
           </div>
@@ -165,7 +165,7 @@ export default function CreateMailAccount({ onClose, onCreated }: CreateMailAcco
                   <select
                     value={selectedDomain}
                     onChange={(e) => setSelectedDomain(e.target.value)}
-                    className="flex-shrink-0 h-10 bg-surface-2 border border-l-0 border-border text-text rounded-md rounded-l-none px-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-colors duration-150"
+                    className="field-well flex-shrink-0 h-10 bg-surface-2 border border-l-0 border-border text-text rounded-md rounded-l-none px-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-colors duration-150"
                   >
                     {domains.map((d) => (
                       <option key={d.id} value={d.domain}>@{d.domain}</option>
@@ -194,10 +194,10 @@ export default function CreateMailAccount({ onClose, onCreated }: CreateMailAcco
                   <div className="flex items-center gap-1 bg-surface-2 border border-border rounded-md px-3 h-10">
                     <code className="flex-1 text-sm text-text font-mono truncate">{generatedPassword}</code>
                     <IconButton label="Copy password" size="sm" onClick={() => handleCopyPassword(generatedPassword)}>
-                      {copiedPassword ? <Check size={14} className="text-accent" /> : <Copy size={14} />}
+                      {copiedPassword ? <CheckIcon width={14} height={14} className="text-accent" /> : <Square2StackIcon width={14} height={14} />}
                     </IconButton>
                     <IconButton label="Regenerate password" size="sm" onClick={handleRegeneratePassword}>
-                      <RefreshCw size={14} />
+                      <ArrowPathIcon width={14} height={14} />
                     </IconButton>
                   </div>
                 ) : (
@@ -216,7 +216,7 @@ export default function CreateMailAccount({ onClose, onCreated }: CreateMailAcco
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-text-muted hover:text-text transition-colors duration-150"
                     >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      {showPassword ? <EyeSlashIcon width={16} height={16} /> : <EyeIcon width={16} height={16} />}
                     </button>
                   </div>
                 )}

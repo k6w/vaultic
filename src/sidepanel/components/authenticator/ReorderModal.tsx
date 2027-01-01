@@ -16,7 +16,7 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical } from 'lucide-react';
+import { Bars3Icon } from '@heroicons/react/16/solid';
 import { sendMessage } from '@shared/messages';
 import { sortAccounts } from '@shared/accounts';
 import type { TwoFactorAccount } from '@shared/types';
@@ -106,7 +106,7 @@ function SortableItem({ account }: { account: TwoFactorAccount }) {
         aria-label="Drag to reorder"
         className="cursor-grab touch-none text-text-muted hover:text-text active:cursor-grabbing"
       >
-        <GripVertical size={16} />
+        <Bars3Icon width={16} height={16} />
       </button>
       <ServiceIcon issuer={account.issuer} icon={account.icon} size={26} />
       <div className="min-w-0 flex-1">

@@ -5,3 +5,307 @@
    src/shared/ui, so classes used only in shared primitives (Modal, Button,
    CommandPalette) were not generated. */
 @source '../**/*.{ts,tsx,html}';
+@layer components {
+  .surface-plate {
+    background-image: linear-gradient(180deg, var(--surface-tint), transparent 72px);
+    box-shadow: inset 0 1px var(--surface-highlight), 0 1px 2px var(--surface-edge);
+  }
+
+  .surface-dialog {
+    background-image: linear-gradient(180deg, var(--surface-tint), transparent 130px);
+    box-shadow: inset 0 1px var(--surface-highlight), var(--sh-pop);
+  }
+
+  .surface-dimmer {
+    animation: vaultic-opacity-in var(--motion-standard) ease-out both;
+  }
+
+  .field-well {
+    box-shadow: inset 0 2px 3px var(--field-well), 0 1px var(--surface-tint);
+    transition: border-color var(--motion-quick), box-shadow var(--motion-standard) var(--motion-ease);
+  }
+
+  .control {
+    transition: translate var(--motion-quick) var(--motion-ease),
+      background-color var(--motion-quick), border-color var(--motion-quick),
+      color var(--motion-quick), box-shadow var(--motion-standard) var(--motion-ease);
+  }
+
+  .control:active:not(:disabled) {
+    translate: 0 1px;
+  }
+
+  .control-raised {
+    background-image: linear-gradient(180deg, var(--control-sheen), transparent 38%, var(--control-shade));
+    box-shadow: inset 0 1px var(--control-sheen), 0 2px 3px var(--surface-edge);
+  }
+
+  .control-raised:active:not(:disabled) {
+    box-shadow: inset 0 2px 4px var(--control-shade);
+  }
+
+  .icon-bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .icon-bar button {
+    width: 34px;
+    height: 34px;
+  }
+
+  .toggle-track {
+    box-shadow: inset 0 1px 3px var(--field-well);
+  }
+
+  .toggle-thumb {
+    background-image: linear-gradient(180deg, var(--surface-highlight), transparent);
+    box-shadow: 0 1px 2px var(--surface-edge);
+  }
+
+  .code-button:focus-visible {
+    outline-offset: -1px;
+  }
+
+  .account-ledger {
+    background-image: linear-gradient(180deg, var(--surface-tint), transparent 150px);
+  }
+
+  .code-lifetime {
+    box-shadow: inset 0 1px 2px var(--field-well);
+  }
+
+  .code-lifetime-fill {
+    transition: transform var(--meter-duration, 1s) linear;
+  }
+
+  .section-enter {
+    animation: vaultic-content-in var(--motion-enter) var(--motion-ease) both;
+  }
+
+  .manager-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+
+  .manager-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 7px;
+    flex: none;
+    padding: 11px 16px 0;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .manager-brand {
+    display: flex;
+    align-items: center;
+  }
+
+  .manager-theme {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .manager-tools {
+    justify-content: flex-end;
+    flex: none;
+    padding: 3px 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .manager-tabs {
+    display: grid;
+    grid-column: 1 / -1;
+    --tab-gap: 12px;
+    --tab-size: calc((100% - var(--tab-gap) * 3) / 4);
+    position: relative;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--tab-gap);
+  }
+
+  .manager-tab {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 40px;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color var(--motion-quick), color var(--motion-quick);
+  }
+
+  .manager-tab:hover,
+  .manager-tab[aria-current="page"] {
+    color: var(--text);
+  }
+
+  .manager-tabs::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: var(--tab-size);
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--text);
+    pointer-events: none;
+    transform: translateX(calc(var(--tab-index) * (100% + var(--tab-gap))));
+    transition: transform 390ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .manager-backup {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    font-size: .75rem;
+    color: var(--text-secondary);
+  }
+
+  .manager-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    width: min(100%, 890px);
+    margin-inline: auto;
+    overflow: hidden;
+    background: var(--bg);
+    view-transition-name: manager-content;
+  }
+
+  @media (min-width: 720px) {
+    .manager-shell {
+      flex-direction: row;
+    }
+
+    .manager-nav {
+      display: flex;
+      width: 172px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 24px;
+      padding: 18px 14px 52px;
+      border-right: 1px solid var(--border);
+      border-bottom: 0;
+    }
+
+    .manager-brand {
+      padding-inline: 5px;
+      padding-right: 28px;
+    }
+
+    .manager-theme {
+      position: absolute;
+      top: 10px;
+      left: 128px;
+    }
+
+    .manager-tabs {
+      --tab-size: 40px;
+      --tab-gap: 2px;
+      grid-template-columns: 1fr;
+    }
+
+    .manager-tabs::after {
+      top: 0;
+      bottom: auto;
+      width: 2px;
+      height: var(--tab-size);
+      border-radius: 0 2px 2px 0;
+      transform: translateY(calc(var(--tab-index) * (100% + var(--tab-gap))));
+    }
+
+    .manager-tab {
+      justify-content: flex-start;
+      min-height: 40px;
+      margin: 0;
+      border-radius: var(--radius-md);
+      padding-inline: 13px;
+    }
+
+    .manager-tab[aria-current="page"] {
+      background: var(--surface-1);
+      box-shadow: inset 0 1px var(--surface-tint);
+    }
+
+    .manager-tools {
+      position: absolute;
+      bottom: 11px;
+      left: 14px;
+      padding: 0;
+      border: 0;
+    }
+
+    .manager-main {
+      flex: 0 1 890px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:root:has(.manager-shell) {
+  view-transition-name: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+:root[data-tab-direction="forward"],
+.manager-main[data-tab-direction="forward"] {
+  --tab-offset: 18px;
+}
+
+:root[data-tab-direction="backward"],
+.manager-main[data-tab-direction="backward"] {
+  --tab-offset: -18px;
+}
+
+::view-transition-group(manager-content) {
+  animation-duration: 380ms;
+  overflow: clip;
+}
+
+::view-transition-old(manager-content) {
+  animation: manager-tab-out 210ms cubic-bezier(0.45, 0, 0.65, 1) both;
+}
+
+::view-transition-new(manager-content) {
+  animation: manager-tab-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes manager-tab-out {
+  to { opacity: 0; transform: translateX(calc(var(--tab-offset) * -0.5)); }
+}
+
+@keyframes manager-tab-in {
+  from { opacity: 0; transform: translateX(var(--tab-offset)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@supports not (view-transition-name: manager-content) {
+  .manager-pane {
+    animation: manager-tab-in var(--motion-enter) var(--motion-ease) both;
+  }
+}

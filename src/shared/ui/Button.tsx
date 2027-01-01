@@ -5,17 +5,16 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'soft';
 type Size = 'sm' | 'md' | 'lg';
 
 const base =
-  'inline-flex items-center justify-center gap-2 font-medium select-none ' +
-  'transition-[background-color,color,box-shadow,transform,opacity] duration-150 ' +
+  'control inline-flex items-center justify-center gap-2 font-medium select-none ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
-  'disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]';
+  'disabled:opacity-50 disabled:pointer-events-none';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-fg hover:bg-accent-hover shadow-card',
+  primary: 'control-raised bg-accent text-accent-fg hover:bg-accent-hover',
   secondary:
-    'bg-surface-2 text-text border border-border hover:bg-surface-hover hover:border-border-strong',
+    'surface-plate bg-surface-1 text-text border border-border hover:bg-surface-hover hover:border-border-strong',
   ghost: 'text-text-secondary hover:bg-surface-hover hover:text-text',
-  danger: 'bg-danger text-white hover:opacity-90',
+  danger: 'bg-danger-soft text-danger border border-danger/30 hover:border-danger',
   soft: 'bg-accent-soft text-accent hover:brightness-110',
 };
 
@@ -39,6 +38,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <button
       ref={ref}
+      type="button"
       className={cn(
         base,
         variants[variant],
@@ -71,6 +71,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   return (
     <button
       ref={ref}
+      type="button"
       aria-label={label}
       title={label}
       className={cn(base, variants[variant], iconSizes[size], 'p-0', className)}
