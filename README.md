@@ -1,126 +1,103 @@
+<img src="public/icons/icon-128.png" width="48" height="48" alt="">
+
 # Vaultic
 
-A local-first browser security utility that combines a TOTP authenticator with private temporary email behind one encrypted vault.
+An authenticator and temporary email inbox for Chrome and Firefox, backed by an encrypted local vault. Click a code to copy it, or pick one beside a verification field on a site you’ve linked.
 
-Built for Chrome and Firefox.
+[Showcase](#showcase) · [Install](#install) · [Use Vaultic](#use-vaultic) · [Privacy](#privacy) · [Development](#development)
 
-## Features
+![The Vaultic manager in dark mode with pinned accounts, folder filters, tags, and time remaining on each code](docs/screenshots/01-manager.png)
 
-### Authenticator
-- Generate TOTP 2FA codes with real-time countdown
-- Auto-detect QR codes on web pages (scans on page load + MutationObserver for dynamic content)
-- Right-click any image to scan it as a QR code
-- Manual entry — paste a secret key like `I65VU7K5ZQL7WB4E` or a full `otpauth://` URI
-- Service favicons resolved automatically via issuer name
-- Click-to-copy codes from popup or side panel
-- Exact-site suggestions and user-triggered OTP filling
-- Per-site browser access: no install-time access to every page
-- Folders, tags, pinned accounts, bulk actions, secure notes, and custom TOTP periods
-- Import/export as JSON or `otpauth://` URIs (Google Authenticator compatible)
-- Versioned encrypted backups with conflict review
+## Showcase
 
-### Temporary Email
-- Create disposable email addresses via [mail.tm](https://mail.tm)
-- Inbox refresh, background unread counts, and optional notifications while unlocked
-- Sanitized HTML viewer with remote tracking images blocked by default
-- Authenticated attachment downloads with a 10 MB safety limit
-- Account credentials stored in vault and included in exports
+| Toolbar popup | Browser sidebar |
+| :---: | :---: |
+| <img src="docs/screenshots/02-popup.png" width="256" alt="Toolbar popup with searchable accounts and click-to-copy codes"> | <img src="docs/screenshots/03-side-panel.png" width="234" alt="Narrow browser sidebar with tabs for Codes, Inbox, Backups, and Settings"> |
 
-### Security
-- AES-256-GCM encryption with PBKDF2 key derivation (600,000 iterations, SHA-256)
-- Master password required to unlock
-- Auto-lock after configurable idle timeout
-- Brute-force protection with exponential cooldown
-- Unlock cooldown survives service-worker restarts
-- All vault operations run through the background service worker
-- Content script UI isolated via closed Shadow DOM
-- Explicit CSP, validated privileged messages, and serialized encrypted writes
+### Verification field picker
 
-## Architecture
+![Vaultic offering a GitHub authenticator code and an email code above the verification field on a demo sign-in page](docs/screenshots/04-field-picker.png)
 
+| Authenticator site link | Inbox site and sender |
+| :--- | :--- |
+| ![Linked sites dialog showing an approved HTTPS origin for one authenticator account](docs/screenshots/09-linked-sites.png) | ![Inbox linked sites dialog showing a sign-in origin and its verification email sender domain](docs/screenshots/16-inbox-linked-sites.png) |
+
+### Temporary inbox
+
+| Inbox with code shortcuts | Open message |
+| :--- | :--- |
+| ![Temporary email inbox with copyable codes on two messages](docs/screenshots/05-inbox.png) | ![Open verification email with the sender, message body, and a copyable code](docs/screenshots/06-email.png) |
+
+### Account management
+
+| Add an authenticator | Review duplicates |
+| :--- | :--- |
+| ![New account form with fields for the secret key, service, email, folder, and tags](docs/screenshots/15-add-account.png) | ![Duplicate review comparing two GitHub entries and letting the user choose a deletion](docs/screenshots/10-duplicate-review.png) |
+
+| Saved views | Command palette |
+| :--- | :--- |
+| ![Saved view editor with a search query, folder, and pinned-only filter](docs/screenshots/07-saved-views.png) | ![Command palette showing two saved views that can be opened from the keyboard](docs/screenshots/08-command-palette.png) |
+
+### Vault and settings
+
+| Backups | Settings in light mode |
+| :--- | :--- |
+| ![Backup page with a change reminder, encrypted export, and file import](docs/screenshots/11-backups.png) | ![Light theme settings with appearance, site access, and verification suggestions](docs/screenshots/12-settings-light.png) |
+
+| Create a vault | Unlock a vault |
+| :---: | :---: |
+| <img src="docs/screenshots/13-create-vault.png" width="256" alt="First-run screen with master password and confirmation fields"> | <img src="docs/screenshots/14-unlock.png" width="256" alt="Locked popup with its master password field"> |
+
+The screenshots use demo accounts, a simulated inbox, and a sample sign-in page.
+
+## Install
+
+Build locally with Node.js 22.12 or later and npm.
+
+```sh
+git clone https://github.com/k6w/vaultic.git
+cd vaultic
+npm ci
+npm run build:all
 ```
-src/
-  background/     # Service worker: vault ops, message routing, mail SSE, alarms
-  content/        # Content script: QR scanning (jsQR), shadow DOM toast
-  popup/          # React popup (400x550): quick TOTP access, search, copy
-  sidepanel/      # React side panel: full manager (authenticator, mail, import/export, settings)
-  shared/         # Shared modules: crypto, TOTP, mail API client, types, favicon resolver
-  hooks/          # React hooks: useVault, useTotp, useCountdown, useMail
-  manifest/       # chrome.json (MV3 + sidePanel) and firefox.json (MV3 + sidebar_action)
-```
 
-Four separate Vite builds (popup, sidepanel, background, content) orchestrated by `scripts/build.ts`. Background and content scripts use IIFE format for MV3 compatibility.
+| Browser | Load the build |
+| --- | --- |
+| Chrome | Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `dist/chrome`. |
+| Firefox | Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `dist/firefox/manifest.json`. |
 
-## Tech Stack
+Open the toolbar icon and create a master password. Use **Open manager** for the full vault and inbox.
 
-- **UI**: React 19, TypeScript, Tailwind CSS v4
-- **Build**: Vite 7, multi-config with `tsx` orchestrator
-- **Crypto**: Web Crypto API (`crypto.subtle`) — AES-256-GCM + PBKDF2
-- **TOTP**: `otpauth` library
-- **QR**: `jsQR` library
-- **Cross-browser**: `webextension-polyfill`
-- **Mail**: mail.tm REST API + Mercure SSE (via fetch + ReadableStream)
+## Use Vaultic
 
-## Getting Started
+- **Add accounts.** Scan a setup QR code or paste a secret key or `otpauth://` URI. Organize accounts with pins, folders, and tags. Save filters as views or review matching entries before deleting them.
+- **Copy or fill a code.** Click a code to copy it. If it’s about to expire, Vaultic waits for the next one. To fill a verification field, link the exact HTTPS site to an authenticator account and grant browser access for that site. Focus the field and select a code. You submit the form yourself.
+- **Receive email codes.** Create a temporary address in **Inbox**. Copy codes from the list or open the message. For in-page suggestions, link the sign-in site to the inbox. Enter the sender’s email domain if it differs from the site hostname. Vaultic also checks the email address when the page provides one.
+- **Back up and restore.** Export a password-protected `.vaultic` file from **Backups**. Review conflicts before applying an import. Use Google Authenticator transfer QR codes for migration, or export URI or JSON files when you need an unencrypted format.
 
-### Prerequisites
+| Shortcut | Action |
+| --- | --- |
+| <kbd>/</kbd> | Focus account search |
+| <kbd>Enter</kbd> in account search | Copy the first matching code |
+| <kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>K</kbd> | Open the manager’s command palette |
 
-- Node.js 20+
-- npm
+## Privacy
 
-### Install & Build
+Vaultic stores the encrypted vault in your browser profile. It uses AES-256-GCM and derives the encryption key from your master password with PBKDF2-SHA-256. Auto-lock is configurable, and biometric unlock is available on supported devices. Keep an encrypted backup and its password somewhere safe. Vaultic can’t recover them.
 
-```bash
-npm install
+Temporary inboxes use [mail.tm](https://mail.tm/), which handles incoming messages. Remote images in email are blocked by default. Service icons can be fetched from their original sites or through Google’s favicon service.
 
-# Chrome (default)
-npm run build
+## Development
 
-# Firefox
-npm run build:firefox
-
-# Type and unit checks
+```sh
+npm run build          # Chrome
+npm run build:firefox  # Firefox
 npm run typecheck
 npm test
+npx playwright install chromium
+npm run test:e2e
 ```
 
-### Load in Browser
+The Chromium end-to-end suites load the built extension in isolated browser profiles and exercise the main vault workflows and in-page code suggestions.
 
-**Chrome:**
-1. Go to `chrome://extensions`
-2. Enable "Developer mode"
-3. Click "Load unpacked" and select the `dist/chrome/` folder
-
-**Firefox:**
-1. Go to `about:debugging#/runtime/this-firefox`
-2. Click "Load Temporary Add-on"
-3. Select `dist/firefox/manifest.json`
-
-## Privacy and permissions
-
-Vaultic stores vault contents only in encrypted extension storage. It has no analytics, account system, or cloud sync. Temporary-mail traffic goes directly to mail.tm.
-
-Manual scan and fill actions use the browser's temporary `activeTab` permission. Persistent QR detection is disabled until you grant access to an individual HTTPS site in Settings; granted access can be revoked there at any time. Vaultic never fills or submits a code without a user action.
-
-Mail notifications pause while the vault is locked because credentials remain encrypted. Remote images in email are blocked by default to reduce tracking.
-
-## Backup and recovery
-
-The master password cannot be recovered. Create a versioned encrypted backup from Data after adding accounts and keep its password separately. Plain JSON and `otpauth://` exports expose secrets and should be used only for deliberate migration.
-
-## CI/CD
-
-GitHub Actions workflow builds both Chrome and Firefox on every push. When a version tag is pushed, it creates a GitHub Release with both zips:
-
-```bash
-git tag v1.0.0
-git push origin main --tags
-```
-
-Release artifacts:
-- `vaultic-chrome.zip` — Chrome/Chromium-based browsers
-- `vaultic-firefox.zip` — Firefox
-
-## License
-
-ISC
+ISC license.
